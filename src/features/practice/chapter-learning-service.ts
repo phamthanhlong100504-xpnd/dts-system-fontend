@@ -13,6 +13,10 @@ export interface RecordChapterAnswerRequest {
   licenseClass: string;
   questionId: number;
   selectedAnswer: string;
+  isCorrect?: boolean;
+  correctAnswer?: string;
+  explanation?: string | null;
+  isCritical?: boolean;
 }
 
 export interface RecordChapterAnswerResponse {
@@ -82,6 +86,10 @@ export async function recordChapterAnswer({
   licenseClass,
   questionId,
   selectedAnswer,
+  isCorrect,
+  correctAnswer,
+  explanation,
+  isCritical,
 }: RecordChapterAnswerRequest): Promise<RecordChapterAnswerResponse> {
   const license = normalizeLicense(licenseClass);
 
@@ -91,6 +99,10 @@ export async function recordChapterAnswer({
       licenseClass: license,
       questionId,
       selectedAnswer: selectedAnswer.trim().toUpperCase(),
+      isCorrect,
+      correctAnswer,
+      explanation,
+      isCritical,
     }
   );
 }
