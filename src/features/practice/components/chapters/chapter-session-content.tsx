@@ -398,11 +398,18 @@ export function ChapterSessionContent({
       ...current,
       [initializationScope]: true,
     }));
+    const isCorrectAnswer = Boolean(
+      correctAnswer && label.trim().toUpperCase() === correctAnswer.trim().toUpperCase()
+    );
     recordAnswer({
       chapterId,
       licenseClass: normalizedLicense,
       questionId: currentQuestion.id,
       selectedAnswer: label,
+      isCorrect: isCorrectAnswer,
+      correctAnswer: correctAnswer,
+      explanation: currentQuestion.explanation,
+      isCritical: Boolean(currentQuestion.isCritical),
     });
   }
   function finishReview() {
