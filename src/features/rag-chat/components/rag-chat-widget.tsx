@@ -1,0 +1,305 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Bot,
+  BrainCircuit,
+  HelpCircle,
+  Minimize2,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+  MessageSquare,
+  BookOpen,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useRAGChat } from "../use-rag-chat";
+import { FormattedMarkdown } from "./formatted-markdown";
+import { LegalSourceCard } from "./legal-source-card";
+import { QuestionDetailCard } from "./question-detail-card";
+import type { RAGContextType } from "../types";
+
+const SKILL_OPTIONS = [
+  { code: "RULE_RIGHT_OF_WAY", name: "Quy tắc nhường đường" },
+  { code: "RULE_PROHIBITED", name: "Hành vi cấm & Nồng độ cồn" },
+  { code: "RULE_SPEED_DIST", name: "Tốc độ & Khoảng cách" },
+  { code: "RULE_CONCEPT", name: "Khái niệm & Thuật ngữ" },
+  { code: "SIGN_PROHIBIT", name: "Biển báo cấm" },
+  { code: "SIGN_WARNING", name: "Biển báo nguy hiểm" },
+  { code: "SIM_INTERSECTION", name: "Sa hình: Thứ tự ưu tiên" },
+];
+
+export function RAGChatWidget() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [inputText, setInputText] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const {
+    messages,
+    isLoading,
+    contextType,
+    contextRefId,
+    setContextType,
+    setContextRefId,
+    sendMessage,
+    clearChat,
+    quota,
+  } = useRAGChat();
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      scrollToBottom();
+    }
+  }, [messages, isOpen, isLoading]);
+
+  const handleSend = () => {
+    if (!inputText.trim() || isLoading) return;
+    sendMessage(inputText);
+    setInputText("");
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  return (
+    <>
+      {/* 1. Nút Floating Action Button mở Chat (Góc dưới phải) */}
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 group"
+          aria-label="Mở Trợ lý AI DTS"
+        >
+          <div className="relative">
+            <Bot className="size-5" />
+            <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-emerald-400 border-2 border-indigo-600 animate-pulse" />
+          </div>
+          <span className="text-xs font-bold tracking-wide">Hỏi Giảng viên AI</span>
+          <span className="size-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+            <Sparkles className="size-3 text-yellow-300" />
+          </span>
+        </button>
+      )}
+
+      {/* 2. Cửa sổ Chat Widget nổi */}
+      {isOpen && (
+        <div className="fixed bottom-6 right-6 z-50 w-[420px] max-w-[calc(100vw-32px)] h-[620px] max-h-[calc(100vh-80px)] rounded-3xl bg-white shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200 font-sans">
+          {/* Header */}
+          <div className="px-4 py-3 bg-linear-to-r from-blue-700 via-indigo-700 to-purple-700 text-white flex items-center justify-between shrink-0 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="relative size-9 rounded-xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20">
+                <Bot className="size-5 text-white" />
+                <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-400 border-2 border-indigo-700" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-sm font-bold leading-tight">Giảng viên AI DTS</h3>
+                  <Badge className="bg-white/20 text-blue-100 hover:bg-white/20 border-none text-[9px] px-1.5 py-0 h-4">
+                    RAG Knowledge
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] text-blue-200">
+                  <span>Trực tuyến</span>
+                  <span>•</span>
+                  <span>
+                    Còn <strong>{quota?.remainingDailyQueries ?? 30}</strong>/30 lượt hôm nay
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={clearChat}
+                title="Xóa lịch sử đoạn chat"
+                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                title="Thu nhỏ"
+                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Thanh chuyển ngữ cảnh (Context Selector) */}
+          <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 shrink-0 text-xs space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-500">Chế độ:</span>
+              {(
+                [
+                  { type: "GENERAL", label: "Hỏi luật chung" },
+                  { type: "THEORY_QUESTION", label: "Theo câu hỏi (#)" },
+                  { type: "THEORY_SKILL", label: "Theo kỹ năng" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.type}
+                  type="button"
+                  onClick={() => {
+                    setContextType(tab.type);
+                    if (tab.type === "GENERAL") setContextRefId("");
+                  }}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                    contextType === tab.type
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Chi tiết Ref ID theo ngữ cảnh */}
+            {contextType === "THEORY_QUESTION" && (
+              <div className="flex items-center gap-2 pt-1 animate-in fade-in duration-150">
+                <span className="text-[11px] text-slate-500 font-medium shrink-0">Số câu:</span>
+                <input
+                  type="number"
+                  placeholder="Ví dụ: 15"
+                  value={contextRefId}
+                  onChange={(e) => setContextRefId(e.target.value)}
+                  className="w-24 px-2 py-0.5 rounded border border-slate-300 text-xs focus:outline-blue-500 bg-white"
+                />
+                <span className="text-[10px] text-slate-400">AI sẽ tự tải nội dung câu này</span>
+              </div>
+            )}
+
+            {contextType === "THEORY_SKILL" && (
+              <div className="flex items-center gap-2 pt-1 animate-in fade-in duration-150">
+                <span className="text-[11px] text-slate-500 font-medium shrink-0">Kỹ năng:</span>
+                <select
+                  value={contextRefId}
+                  onChange={(e) => setContextRefId(e.target.value)}
+                  className="w-full px-2 py-0.5 rounded border border-slate-300 text-xs focus:outline-blue-500 bg-white"
+                >
+                  <option value="">-- Chọn kỹ năng muốn nghe giảng --</option>
+                  {SKILL_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.name} ({opt.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {/* Vùng tin nhắn (Scrollable Messages Area) */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#f8fafc]">
+            {messages.map((msg) => {
+              const isUser = msg.role === "user";
+
+              return (
+                <div
+                  key={msg.id}
+                  className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
+                >
+                  <div
+                    className={`max-w-[90%] rounded-2xl p-3 text-xs shadow-xs ${
+                      isUser
+                        ? "bg-blue-600 text-white rounded-tr-xs"
+                        : "bg-white border border-slate-200/90 text-slate-800 rounded-tl-xs"
+                    }`}
+                  >
+                    {/* Thẻ câu hỏi nếu có */}
+                    {msg.questionDetail && (
+                      <QuestionDetailCard detail={msg.questionDetail} />
+                    )}
+
+                    {/* Nội dung tin nhắn */}
+                    <FormattedMarkdown content={msg.content} />
+
+                    {/* Căn cứ điều luật nếu có */}
+                    {msg.sources && msg.sources.length > 0 && (
+                      <LegalSourceCard sources={msg.sources} />
+                    )}
+                  </div>
+
+                  {/* Nút hành động gợi ý từ AI */}
+                  {!isUser && msg.suggestedActions && msg.suggestedActions.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 max-w-[95%]">
+                      {msg.suggestedActions.map((action, aIndex) => (
+                        <button
+                          key={aIndex}
+                          type="button"
+                          onClick={() => sendMessage(action)}
+                          className="px-2.5 py-1 rounded-full bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-[11px] font-medium shadow-2xs transition-colors flex items-center gap-1 text-left"
+                        >
+                          <Sparkles className="size-2.5 text-blue-500" />
+                          <span>{action}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <span className="text-[10px] text-slate-400 mt-1 px-1">
+                    {new Date(msg.timestamp).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              );
+            })}
+
+            {/* Trạng thái đang suy luận */}
+            {isLoading && (
+              <div className="flex items-center gap-2 text-xs text-slate-500 p-2.5 rounded-2xl bg-white border border-slate-200 w-fit">
+                <RefreshCw className="size-3.5 animate-spin text-blue-600" />
+                <span>Giảng viên AI đang tra cứu luật và suy luận...</span>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Ô nhập tin nhắn */}
+          <div className="p-3 bg-white border-t border-slate-200 shrink-0">
+            <div className="flex items-end gap-2 bg-slate-50 border border-slate-300 rounded-2xl p-1.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-100 transition-all">
+              <textarea
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value.slice(0, 500))}
+                onKeyDown={handleKeyDown}
+                placeholder="Hỏi về điều luật, mức phạt, hoặc nhập câu hỏi..."
+                rows={1}
+                className="flex-1 bg-transparent border-none text-xs px-2 py-1.5 focus:outline-hidden resize-none max-h-24 text-slate-900 placeholder:text-slate-400"
+              />
+              <Button
+                size="sm"
+                type="button"
+                onClick={handleSend}
+                disabled={!inputText.trim() || isLoading}
+                className="size-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-0 shrink-0 shadow-xs"
+              >
+                <Send className="size-3.5" />
+              </Button>
+            </div>
+            <div className="flex justify-between items-center text-[10px] text-slate-400 mt-1 px-1">
+              <span>Nhấn Enter để gửi, Shift+Enter xuống dòng</span>
+              <span>{inputText.length}/500</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

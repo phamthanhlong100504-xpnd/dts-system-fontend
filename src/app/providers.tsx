@@ -23,6 +23,7 @@ import {
   useLicenseHasHydrated,
   useLicenseStore,
 } from "@/stores/license-store";
+import { RAGChatWidget } from "@/features/rag-chat/components/rag-chat-widget";
 
 const AUTH_ROUTES = [
   "/login",
@@ -365,6 +366,8 @@ export function Providers({
         <LicenseSessionSync />
 
         {children}
+
+        <RAGChatWidget />
 
         <Toaster
           position="top-right"

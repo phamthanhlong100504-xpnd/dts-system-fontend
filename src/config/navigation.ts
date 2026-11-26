@@ -24,6 +24,11 @@ export const APP_NAVIGATION: AppNavigationItem[] = [
     match: (pathname) => pathname.startsWith("/adaptive-learning"),
   },
   {
+    label: "Trợ lý AI",
+    href: "/ai-assistant",
+    match: (pathname) => pathname.startsWith("/ai-assistant"),
+  },
+  {
     label: "Lịch sử thi",
     href: "/practice/history",
     match: (pathname) => pathname.startsWith("/practice/history"),
