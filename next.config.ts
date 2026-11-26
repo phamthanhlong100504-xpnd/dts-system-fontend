@@ -22,11 +22,16 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // API proxy: browser gọi cùng origin (/api/...), Next server proxy sang API Gateway (Mô hình 1).
+  // API proxy: browser gọi cùng origin (/api/...), Next server proxy sang API Gateway hoặc direct service.
   async rewrites() {
     const gatewayApi = process.env.GATEWAY_API_URL || "http://localhost:8888";
+    const aiApi = process.env.AI_SERVICE_URL || "http://103.20.96.85:8091";
 
     return [
+      {
+        source: "/api/learning-intelligence/:path*",
+        destination: `${aiApi}/api/learning-intelligence/:path*`,
+      },
       {
         source: "/api/:path*",
         destination: `${gatewayApi}/api/:path*`,

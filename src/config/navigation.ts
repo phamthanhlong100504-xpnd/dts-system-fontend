@@ -19,6 +19,11 @@ export const APP_NAVIGATION: AppNavigationItem[] = [
       !pathname.startsWith("/practice/leaderboard"),
   },
   {
+    label: "AI Đề xuất",
+    href: "/adaptive-learning",
+    match: (pathname) => pathname.startsWith("/adaptive-learning"),
+  },
+  {
     label: "Lịch sử thi",
     href: "/practice/history",
     match: (pathname) => pathname.startsWith("/practice/history"),
