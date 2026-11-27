@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { fetchRAGQuota, RAGApiError, sendRAGChatMessage } from "./rag-service";
 import type { ChatMessage, RAGContextType, RAGQuotaResponse } from "./types";
 import { useLicenseStore } from "@/stores/license-store";
+import { useRAGStore } from "./rag-store";
 
 export const ragKeys = {
   all: ["rag-chat"] as const,
@@ -16,7 +17,7 @@ const INITIAL_MESSAGE: ChatMessage = {
   id: "welcome-msg",
   role: "assistant",
   content:
-    "Chào bạn! Tôi là **Giảng viên AI DTS**, trợ lý học luật và giải đáp thắc mắc lý thuyết lái xe dựa trên Luật TTATGTĐB 2024 và Nghị định xử phạt.\n\nBạn có thể hỏi tôi bất kỳ điều gì: quy tắc nhường đường, mức phạt nồng độ cồn, hoặc nhập mã câu hỏi bạn vừa làm sai để tôi phân tích nhé!",
+    "Chào bạn! Tôi là **Giảng viên AI DTS**, trợ lý học luật và giải đáp thắc mắc lý thuyết lái xe dựa trên Luật TTATGTĐB 2024 và Nghị định xử phạt.\n\nBạn có thể hỏi tôi bất kỳ điều gì: quy tắc nhường đường, mức phạt nồng độ cồn, hoặc bấm nút **Hỏi Giảng viên AI** ngay trên câu hỏi bạn làm sai để tôi phân tích nhé!",
   timestamp: new Date().toISOString(),
   suggestedActions: [
     "Nồng độ cồn khi lái xe ô tô bị xử phạt thế nào?",
@@ -31,8 +32,11 @@ export function useRAGChat() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
   const [isLoading, setIsLoading] = useState(false);
-  const [contextType, setContextType] = useState<RAGContextType>("GENERAL");
-  const [contextRefId, setContextRefId] = useState<string>("");
+
+  const contextType = useRAGStore((state) => state.contextType);
+  const contextRefId = useRAGStore((state) => state.contextRefId);
+  const setContextType = useRAGStore((state) => state.setContextType);
+  const setContextRefId = useRAGStore((state) => state.setContextRefId);
 
   // Lấy thông tin hạn mức câu hỏi (30 câu/ngày)
   const quotaQuery = useQuery({
@@ -98,28 +102,31 @@ export function useRAGChat() {
           errorMsg = err.message;
           if (err.status === 429) {
             toast.error("Hạn mức câu hỏi", { description: err.message });
+          } else {
+            toast.error("Lỗi AI Service", { description: err.message });
           }
+        } else {
+          toast.error("Lỗi kết nối", {
+            description: "Không thể kết nối đến máy chủ AI RAG.",
+          });
         }
 
-        const errorResponse: ChatMessage = {
+        const errorResponseMsg: ChatMessage = {
           id: "err-" + Date.now(),
           role: "assistant",
-          content: `⚠️ **Thông báo:** ${errorMsg}`,
+          content: `⚠️ **Thông báo:** ${errorMsg}\n\nVui lòng thử lại sau ít phút hoặc chọn câu hỏi khác.`,
           timestamp: new Date().toISOString(),
-          error: errorMsg,
         };
-        setMessages((prev) => [...prev, errorResponse]);
+        setMessages((prev) => [...prev, errorResponseMsg]);
       } finally {
         setIsLoading(false);
       }
     },
-    [contextType, contextRefId, isLoading, queryClient, selectedLicense]
+    [contextType, contextRefId, selectedLicense, isLoading, queryClient]
   );
 
   const clearChat = useCallback(() => {
     setMessages([INITIAL_MESSAGE]);
-    setContextType("GENERAL");
-    setContextRefId("");
   }, []);
 
   return {
@@ -132,6 +139,5 @@ export function useRAGChat() {
     sendMessage,
     clearChat,
     quota: quotaQuery.data,
-    refetchQuota: quotaQuery.refetch,
   };
 }

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, Info, X } from "lucide-react";
+import { AlertTriangle, Check, Info, Sparkles, X } from "lucide-react";
 import type {
   Question,
   QuestionOption,
 } from "@/features/practice/practice-service";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useRAGStore } from "@/features/rag-chat/rag-store";
 
 const labels = ["A", "B", "C", "D"];
 
@@ -153,6 +154,23 @@ export function ChapterQuestionCard({
               <p className="whitespace-pre-line leading-relaxed text-foreground/90">
                 {question.explanation}
               </p>
+            </div>
+          )}
+
+          {question.id && (
+            <div className="mt-3 pt-3 border-t border-border/40 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  useRAGStore
+                    .getState()
+                    .openWithQuestion(question.id!, question.questionText);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-linear-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 shadow-xs transition-all cursor-pointer"
+              >
+                <Sparkles className="size-3.5 text-yellow-300" />
+                <span>Hỏi Giảng viên AI về câu này</span>
+              </button>
             </div>
           )}
         </div>

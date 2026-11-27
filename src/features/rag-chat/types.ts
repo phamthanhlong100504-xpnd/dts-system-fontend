@@ -47,7 +47,8 @@ export interface RAGChatResponse {
   sources: LegalSourceItem[];
   contextUsed: string;
   remainingDailyQueries: number;
-  isFallback: boolean;
+  isFallback?: boolean;
+  fallback?: boolean;
   suggestedActions: string[];
   questionDetail?: QuestionDetailItem;
 }

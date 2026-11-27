@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   useLearnerProfile,
   useWeakestSimulationPlaylist,
@@ -17,6 +18,7 @@ import type { LearnerSkillProfile } from "../types";
 import {
   Award,
   BookOpen,
+  Bot,
   Brain,
   CheckCircle2,
   ChevronRight,
@@ -74,6 +76,17 @@ export function AdaptiveDashboard() {
 
         {/* Nút hành động */}
         <div className="flex items-center gap-2 mt-2 sm:mt-0">
+          <Link href="/ai-assistant">
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs backdrop-blur-md"
+            >
+              <Bot className="size-3.5 mr-1.5 text-blue-200" />
+              Hỏi Giảng viên AI
+            </Button>
+          </Link>
+
           <Button
             variant="outline"
             size="sm"

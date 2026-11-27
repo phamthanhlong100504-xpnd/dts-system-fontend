@@ -1,26 +1,24 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   Bot,
-  BrainCircuit,
   HelpCircle,
-  Minimize2,
   RefreshCw,
   Send,
   Sparkles,
   Trash2,
   X,
-  MessageSquare,
-  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useAuthStore, isAuthenticatedSelector, useHasHydrated } from "@/stores/auth-store";
+import { useRAGStore } from "../rag-store";
 import { useRAGChat } from "../use-rag-chat";
 import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
 import { QuestionDetailCard } from "./question-detail-card";
-import type { RAGContextType } from "../types";
 
 const SKILL_OPTIONS = [
   { code: "RULE_RIGHT_OF_WAY", name: "Quy tắc nhường đường" },
@@ -33,7 +31,15 @@ const SKILL_OPTIONS = [
 ];
 
 export function RAGChatWidget() {
-  const [isOpen, setIsOpen] = useState(false);
+  const pathname = usePathname();
+  const hasHydrated = useHasHydrated();
+  const isAuthenticated = useAuthStore(isAuthenticatedSelector);
+  const user = useAuthStore((state) => state.user);
+
+  const isOpen = useRAGStore((state) => state.isOpen);
+  const setIsOpen = useRAGStore((state) => state.setIsOpen);
+  const autoPrompt = useRAGStore((state) => state.autoPrompt);
+
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -59,6 +65,36 @@ export function RAGChatWidget() {
     }
   }, [messages, isOpen, isLoading]);
 
+  // Xử lý auto-prompt khi người dùng bấm "Hỏi Giảng viên AI" từ một câu hỏi cụ thể
+  useEffect(() => {
+    if (isOpen && autoPrompt) {
+      const promptToSend = autoPrompt;
+      const currentRefId = useRAGStore.getState().contextRefId;
+      const currentType = useRAGStore.getState().contextType;
+      useRAGStore.setState({ autoPrompt: null });
+      sendMessage(promptToSend, {
+        contextType: currentType,
+        contextRefId: currentRefId,
+      });
+    }
+  }, [isOpen, autoPrompt, sendMessage]);
+
+  // Chưa đăng nhập hoặc đã logout -> ẩn hoàn toàn chatbot
+  if (!hasHydrated || !isAuthenticated || !user) {
+    return null;
+  }
+
+  // Ẩn chatbot trên các trang xác thực (login, register, forgot-password...)
+  if (
+    pathname?.startsWith("/login") ||
+    pathname?.startsWith("/register") ||
+    pathname?.startsWith("/forgot-password") ||
+    pathname?.startsWith("/reset-password") ||
+    pathname?.startsWith("/verify-email")
+  ) {
+    return null;
+  }
+
   const handleSend = () => {
     if (!inputText.trim() || isLoading) return;
     sendMessage(inputText);
@@ -79,7 +115,7 @@ export function RAGChatWidget() {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 group"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 group cursor-pointer"
           aria-label="Mở Trợ lý AI DTS"
         >
           <div className="relative">
@@ -125,7 +161,7 @@ export function RAGChatWidget() {
                 type="button"
                 onClick={clearChat}
                 title="Xóa lịch sử đoạn chat"
-                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <Trash2 className="size-3.5" />
               </button>
@@ -133,73 +169,78 @@ export function RAGChatWidget() {
                 type="button"
                 onClick={() => setIsOpen(false)}
                 title="Thu nhỏ"
-                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X className="size-4" />
               </button>
             </div>
           </div>
 
-          {/* Thanh chuyển ngữ cảnh (Context Selector) */}
+          {/* Thanh hiển thị ngữ cảnh câu hỏi hoặc chọn chế độ */}
           <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 shrink-0 text-xs space-y-1.5">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-500">Chế độ:</span>
-              {(
-                [
-                  { type: "GENERAL", label: "Hỏi luật chung" },
-                  { type: "THEORY_QUESTION", label: "Theo câu hỏi (#)" },
-                  { type: "THEORY_SKILL", label: "Theo kỹ năng" },
-                ] as const
-              ).map((tab) => (
+            {contextType === "THEORY_QUESTION" ? (
+              <div className="flex items-center justify-between bg-blue-50/90 px-3 py-1.5 rounded-lg border border-blue-200/80 text-blue-900 animate-in fade-in duration-150">
+                <div className="flex items-center gap-1.5">
+                  <HelpCircle className="size-3.5 text-blue-600 shrink-0" />
+                  <span className="text-[11.5px] font-semibold">
+                    Đang giải đáp: <strong>Câu #{contextRefId || "..."}</strong>
+                  </span>
+                </div>
                 <button
-                  key={tab.type}
                   type="button"
-                  onClick={() => {
-                    setContextType(tab.type);
-                    if (tab.type === "GENERAL") setContextRefId("");
-                  }}
-                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
-                    contextType === tab.type
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
-                  }`}
+                  onClick={() => useRAGStore.getState().openGeneral()}
+                  className="text-[11px] font-medium text-blue-600 hover:text-blue-800 underline underline-offset-2 flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  {tab.label}
+                  <span>Chuyển sang hỏi tự do</span>
+                  <X className="size-3" />
                 </button>
-              ))}
-            </div>
-
-            {/* Chi tiết Ref ID theo ngữ cảnh */}
-            {contextType === "THEORY_QUESTION" && (
-              <div className="flex items-center gap-2 pt-1 animate-in fade-in duration-150">
-                <span className="text-[11px] text-slate-500 font-medium shrink-0">Số câu:</span>
-                <input
-                  type="number"
-                  placeholder="Ví dụ: 15"
-                  value={contextRefId}
-                  onChange={(e) => setContextRefId(e.target.value)}
-                  className="w-24 px-2 py-0.5 rounded border border-slate-300 text-xs focus:outline-blue-500 bg-white"
-                />
-                <span className="text-[10px] text-slate-400">AI sẽ tự tải nội dung câu này</span>
               </div>
-            )}
-
-            {contextType === "THEORY_SKILL" && (
-              <div className="flex items-center gap-2 pt-1 animate-in fade-in duration-150">
-                <span className="text-[11px] text-slate-500 font-medium shrink-0">Kỹ năng:</span>
-                <select
-                  value={contextRefId}
-                  onChange={(e) => setContextRefId(e.target.value)}
-                  className="w-full px-2 py-0.5 rounded border border-slate-300 text-xs focus:outline-blue-500 bg-white"
-                >
-                  <option value="">-- Chọn kỹ năng muốn nghe giảng --</option>
-                  {SKILL_OPTIONS.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.name} ({opt.code})
-                    </option>
+            ) : (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-slate-500">Chế độ:</span>
+                  {(
+                    [
+                      { type: "GENERAL", label: "Hỏi luật chung" },
+                      { type: "THEORY_SKILL", label: "Theo kỹ năng" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.type}
+                      type="button"
+                      onClick={() => {
+                        setContextType(tab.type);
+                        if (tab.type === "GENERAL") setContextRefId("");
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                        contextType === tab.type
+                          ? "bg-blue-600 text-white shadow-xs"
+                          : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
                   ))}
-                </select>
-              </div>
+                </div>
+
+                {contextType === "THEORY_SKILL" && (
+                  <div className="flex items-center gap-2 pt-1 animate-in fade-in duration-150">
+                    <span className="text-[11px] text-slate-500 font-medium shrink-0">Kỹ năng:</span>
+                    <select
+                      value={contextRefId}
+                      onChange={(e) => setContextRefId(e.target.value)}
+                      className="w-full px-2 py-0.5 rounded border border-slate-300 text-xs focus:outline-blue-500 bg-white"
+                    >
+                      <option value="">-- Chọn kỹ năng muốn nghe giảng --</option>
+                      {SKILL_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.name} ({opt.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -242,7 +283,7 @@ export function RAGChatWidget() {
                           key={aIndex}
                           type="button"
                           onClick={() => sendMessage(action)}
-                          className="px-2.5 py-1 rounded-full bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-[11px] font-medium shadow-2xs transition-colors flex items-center gap-1 text-left"
+                          className="px-2.5 py-1 rounded-full bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-[11px] font-medium shadow-2xs transition-colors flex items-center gap-1 text-left cursor-pointer"
                         >
                           <Sparkles className="size-2.5 text-blue-500" />
                           <span>{action}</span>
@@ -279,7 +320,11 @@ export function RAGChatWidget() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value.slice(0, 500))}
                 onKeyDown={handleKeyDown}
-                placeholder="Hỏi về điều luật, mức phạt, hoặc nhập câu hỏi..."
+                placeholder={
+                  contextType === "THEORY_QUESTION"
+                    ? `Hỏi thêm về câu #${contextRefId}...`
+                    : "Hỏi về điều luật, mức phạt, hoặc kỹ năng..."
+                }
                 rows={1}
                 className="flex-1 bg-transparent border-none text-xs px-2 py-1.5 focus:outline-hidden resize-none max-h-24 text-slate-900 placeholder:text-slate-400"
               />
@@ -288,7 +333,7 @@ export function RAGChatWidget() {
                 type="button"
                 onClick={handleSend}
                 disabled={!inputText.trim() || isLoading}
-                className="size-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-0 shrink-0 shadow-xs"
+                className="size-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-0 shrink-0 shadow-xs cursor-pointer"
               >
                 <Send className="size-3.5" />
               </Button>

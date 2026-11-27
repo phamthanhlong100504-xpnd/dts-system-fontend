@@ -9,9 +9,11 @@ import {
   Loader2,
   RotateCcw,
   ShieldAlert,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 
+import { useRAGStore } from "@/features/rag-chat/rag-store";
 import { MediaImage } from "@/components/ui/media-image";
 import type {
   CriticalQuestionSessionAnswer,
@@ -218,6 +220,8 @@ export function CriticalQuestionCard({
           <CriticalFeedback
             isCorrect={answer.isCorrect}
             explanation={answer.explanation}
+            questionId={question.questionId}
+            questionText={question.questionText}
           />
         )}
       </div>
@@ -297,9 +301,13 @@ export function CriticalQuestionCard({
 function CriticalFeedback({
   isCorrect,
   explanation,
+  questionId,
+  questionText,
 }: {
   isCorrect: boolean;
   explanation?: string | null;
+  questionId?: number;
+  questionText?: string;
 }) {
   const hasExplanation = Boolean(
     explanation?.trim()
@@ -314,23 +322,38 @@ function CriticalFeedback({
           : "border-[#f3d0cd] bg-[#fff7f6]"
       )}
     >
-      <div
-        className={cn(
-          "flex items-center gap-2 text-[13.5px] font-semibold",
-          isCorrect
-            ? "text-[#087443]"
-            : "text-[#b42318]"
-        )}
-      >
-        {isCorrect ? (
-          <CheckCircle2 className="size-4" />
-        ) : (
-          <XCircle className="size-4" />
-        )}
+      <div className="flex items-center justify-between gap-3">
+        <div
+          className={cn(
+            "flex items-center gap-2 text-[13.5px] font-semibold",
+            isCorrect
+              ? "text-[#087443]"
+              : "text-[#b42318]"
+          )}
+        >
+          {isCorrect ? (
+            <CheckCircle2 className="size-4" />
+          ) : (
+            <XCircle className="size-4" />
+          )}
 
-        {isCorrect
-          ? "Chính xác"
-          : "Chưa chính xác"}
+          {isCorrect
+            ? "Chính xác"
+            : "Chưa chính xác"}
+        </div>
+
+        {questionId && (
+          <button
+            type="button"
+            onClick={() => {
+              useRAGStore.getState().openWithQuestion(questionId, questionText);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-linear-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 shadow-xs transition-all cursor-pointer"
+          >
+            <Sparkles className="size-3.5 text-yellow-300" />
+            <span>Hỏi Giảng viên AI</span>
+          </button>
+        )}
       </div>
 
       {hasExplanation && (
