@@ -1,6 +1,8 @@
 "use client";
 
 import { QuestionImage } from "@/components/ui/question-image";
+import { Sparkles } from "lucide-react";
+import { useRAGStore } from "@/features/rag-chat/rag-store";
 
 import {
   AnswerOption,
@@ -199,6 +201,23 @@ export function ResultQuestionCard({
           showStatusSummary={false}
           showAnswerSummary={false}
         />
+
+        {answer.questionId && (
+          <div className="mt-4 pt-3 border-t border-[#edf0f4] flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                useRAGStore
+                  .getState()
+                  .openWithQuestion(answer.questionId!, answer.questionText);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-linear-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 shadow-xs transition-all cursor-pointer"
+            >
+              <Sparkles className="size-3.5 text-yellow-300" />
+              <span>Hỏi Giảng viên AI về câu này</span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );
