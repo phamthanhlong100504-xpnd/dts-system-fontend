@@ -62,7 +62,19 @@ export function createApiClient(baseURL: string): ApiClient {
         config!._retried = true;
         
         // Kiểm tra xem token đã được refresh bởi 1 request khác trong lúc request này đang gọi hay chưa
-        const requestToken = config?.headers?.Authorization?.toString().replace("Bearer ", "");
+        let authHeaderValue: unknown = undefined;
+        if (config?.headers) {
+          if (typeof (config.headers as { get?: (name: string) => unknown }).get === "function") {
+            authHeaderValue = (config.headers as { get: (name: string) => unknown }).get("Authorization");
+          }
+          if (!authHeaderValue) {
+            const raw = config.headers as Record<string, unknown>;
+            authHeaderValue = raw["Authorization"] ?? raw["authorization"];
+          }
+        }
+        const requestToken = typeof authHeaderValue === "string" 
+          ? authHeaderValue.replace(/^Bearer\s+/i, "") 
+          : undefined;
         const currentToken = useAuthStore.getState().accessToken;
         
         if (requestToken && currentToken && requestToken !== currentToken) {
