@@ -215,18 +215,26 @@ export function RAGFullChat() {
                   <div
                     className={`max-w-[85%] rounded-3xl p-4.5 text-sm shadow-xs ${
                       isUser
-                        ? "bg-blue-600 text-white rounded-tr-xs"
+                        ? "bg-[#f1f5f9] border border-[#e2e8f0] text-slate-800 font-medium rounded-tr-xs shadow-2xs"
                         : "bg-white border border-slate-200 text-slate-800 rounded-tl-xs"
                     }`}
                   >
-                    {msg.questionDetail && (
-                      <QuestionDetailCard detail={msg.questionDetail} />
-                    )}
+                    {isUser ? (
+                      <p className="whitespace-pre-wrap leading-relaxed text-slate-800 text-sm">
+                        {msg.content}
+                      </p>
+                    ) : (
+                      <>
+                        {msg.questionDetail && (
+                          <QuestionDetailCard detail={msg.questionDetail} />
+                        )}
 
-                    <FormattedMarkdown content={msg.content} />
+                        <FormattedMarkdown content={msg.content} />
 
-                    {msg.sources && msg.sources.length > 0 && (
-                      <LegalSourceCard sources={msg.sources} />
+                        {msg.sources && msg.sources.length > 0 && (
+                          <LegalSourceCard sources={msg.sources} />
+                        )}
+                      </>
                     )}
                   </div>
 
