@@ -257,21 +257,29 @@ export function RAGChatWidget() {
                   <div
                     className={`max-w-[90%] rounded-2xl p-3 text-xs shadow-xs ${
                       isUser
-                        ? "bg-blue-600 text-white rounded-tr-xs"
+                        ? "bg-[#f1f5f9] border border-[#e2e8f0] text-slate-800 font-medium rounded-tr-xs shadow-2xs"
                         : "bg-white border border-slate-200/90 text-slate-800 rounded-tl-xs"
                     }`}
                   >
-                    {/* Thẻ câu hỏi nếu có */}
-                    {msg.questionDetail && (
-                      <QuestionDetailCard detail={msg.questionDetail} />
-                    )}
+                    {isUser ? (
+                      <p className="whitespace-pre-wrap leading-relaxed text-slate-800 text-xs">
+                        {msg.content}
+                      </p>
+                    ) : (
+                      <>
+                        {/* Thẻ câu hỏi nếu có */}
+                        {msg.questionDetail && (
+                          <QuestionDetailCard detail={msg.questionDetail} />
+                        )}
 
-                    {/* Nội dung tin nhắn */}
-                    <FormattedMarkdown content={msg.content} />
+                        {/* Nội dung tin nhắn */}
+                        <FormattedMarkdown content={msg.content} />
 
-                    {/* Căn cứ điều luật nếu có */}
-                    {msg.sources && msg.sources.length > 0 && (
-                      <LegalSourceCard sources={msg.sources} />
+                        {/* Căn cứ điều luật nếu có */}
+                        {msg.sources && msg.sources.length > 0 && (
+                          <LegalSourceCard sources={msg.sources} />
+                        )}
+                      </>
                     )}
                   </div>
 
