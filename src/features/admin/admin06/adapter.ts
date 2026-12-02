@@ -36,7 +36,6 @@ function contentReport(who:string,response:unknown):Report{const m=meta(response
  return report(who,'Content Builder — nội dung',{dataStatus:m.status,asOf:m.asOf,warnings:[...m.warnings,'Số lượng theo trạng thái có thể bao gồm nhiều phiên bản; không coi là số nguồn hiện hành.'],missingSources:m.missingSources},[
  metric('standard','Câu hỏi ngân hàng chuẩn (chưa phân loại)',null),metric('questions','Câu hỏi tự biên (chưa phân loại)',null),
  metric('chapters','Bản ghi chương đã công bố (mọi phiên bản)',grouped(d.chapters,'chapters','PUBLISHED'),'count','/admin/chapters/versions'),
- metric('programs','Bản ghi chương trình đã công bố',grouped(d.programs,'programs','PUBLISHED'),'count','/admin/programs/versions'),
  metric('signs','Bản ghi biển báo đã công bố (mọi phiên bản)',grouped(d.signs,'signs','PUBLISHED'),'count','/admin/traffic-signs/drafts'),
  metric('tips','Bản ghi mẹo ghi nhớ đã công bố (mọi phiên bản)',grouped(d.tips,'tips','PUBLISHED'),'count','/admin/memory-tips/drafts'),
  metric('simScenarios','Tình huống của ngân hàng mô phỏng hiện hành',scenarioCount,'count','/admin/simulations/scenarios'),

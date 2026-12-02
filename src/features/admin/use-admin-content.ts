@@ -13,16 +13,6 @@ import {
   UpdateQuestionPayload,
 } from "./admin-content-service";
 import {
-  fetchAdminPrograms,
-  createProgramApi,
-  deleteProgramApi,
-  updateProgramApi,
-  fetchAdminProgramDetail,
-  addChapterBlockApi,
-  deleteChapterBlockApi,
-  reorderChapterBlocksApi,
-} from "./admin-programs-service";
-import {
   fetchAdminChapters,
   createChapterApi,
   deleteChapterApi,
@@ -108,89 +98,6 @@ export function useDeleteQuestion() {
     mutationFn: (id: string) => deleteQuestionApi(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
-    },
-  });
-}
-
-/* ==================== PROGRAMS ==================== */
-export function useAdminPrograms() {
-  const actorId = useAuthStore(state => state.user?.id);
-  return useQuery({
-    queryKey: ["admin", "programs", actorId],
-    queryFn: fetchAdminPrograms,
-    staleTime: 30_000,
-    enabled: typeof window !== "undefined",
-  });
-}
-
-export function useCreateProgram() {
-  const queryClient = useQueryClient();
-  return useAdminMutation("learning-programs", "create", {
-    mutationFn: (payload: { title: string; code: string; description?: string; status?: "DRAFT" | "PUBLISHED" }) =>
-      createProgramApi(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "programs"] });
-    },
-  });
-}
-
-export function useDeleteProgram() {
-  const queryClient = useQueryClient();
-  return useAdminMutation("learning-programs", "delete", {
-    mutationFn: (id: string) => deleteProgramApi(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "programs"] });
-    },
-  });
-}
-
-export function useUpdateProgram() {
-  const queryClient = useQueryClient();
-  return useAdminMutation("learning-programs", "update", {
-    mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof updateProgramApi>[1] }) =>
-      updateProgramApi(id, payload),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "programs"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "program-detail", variables.id] });
-    },
-  });
-}
-
-export function useAdminProgramDetail(programId: string | null) {
-  const actorId = useAuthStore(state => state.user?.id);
-  return useQuery({
-    queryKey: ["admin", "program-detail", programId, actorId],
-    queryFn: () => programId ? fetchAdminProgramDetail(programId) : null,
-    enabled: !!programId,
-  });
-}
-
-export function useAddChapterBlock(programId: string) {
-  const queryClient = useQueryClient();
-  return useAdminMutation("learning-programs", "update", {
-    mutationFn: (payload: { chapterId: string; title: string; status?: string }) => addChapterBlockApi(programId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "program-detail", programId] });
-    },
-  });
-}
-
-export function useDeleteChapterBlock(programId: string) {
-  const queryClient = useQueryClient();
-  return useAdminMutation("learning-programs", "update", {
-    mutationFn: (blockId: string) => deleteChapterBlockApi(programId, blockId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "program-detail", programId] });
-    },
-  });
-}
-
-export function useReorderChapterBlocks(programId: string) {
-  const queryClient = useQueryClient();
-  return useAdminMutation("learning-programs", "update", {
-    mutationFn: (payload: { items: { id: string; sortOrder: number }[]; expectedFingerprint: string }) => reorderChapterBlocksApi(programId, payload.items, payload.expectedFingerprint),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "program-detail", programId] });
     },
   });
 }

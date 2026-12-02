@@ -54,7 +54,7 @@ export async function cloneEditorial(kind:EditorialKind,sourceId:string,proposed
 }
 export async function readEditorialDraft(kind:EditorialKind,id:string,signal?:AbortSignal){kindOk(kind);draftIdOk(id);return parseEditorialDraft(await read(`editor/drafts/${kind}/${id}`,signal),kind,id);}
 const allowedFields:Record<EditorialKind,readonly string[]>={
- CUSTOM_QUESTION:['content','explanations','options','type','mediaFileIds'],CHAPTER:['title','blocks'],LEARNING_PROGRAM:['title','description','blocks'],
+ CUSTOM_QUESTION:['content','explanations','options','type','mediaFileIds'],CHAPTER:['title','blocks'],
  TRAFFIC_SIGN:['name','category','categoryName','meaning','quickTip','sourceImage','mediaFileId','applicableLicenses'],MEMORY_TIP:['title','quickRule','explanation','sortOrder']};
 export function editorialChanges(kind:EditorialKind,before:Record<string,unknown>,after:Record<string,unknown>){
  kindOk(kind);const changes:Record<string,unknown>={};for(const k of allowedFields[kind])if(Object.prototype.hasOwnProperty.call(after,k)&&JSON.stringify(before[k])!==JSON.stringify(after[k]))changes[k]=after[k];
