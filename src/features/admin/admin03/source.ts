@@ -2,11 +2,10 @@ import { contentBuilderApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 
 /** BE03 DTO mapping.  Only public Admin API contracts are used; never student/import APIs. */
-export type EditorialKind = 'CUSTOM_QUESTION' | 'CHAPTER' | 'LEARNING_PROGRAM' | 'TRAFFIC_SIGN' | 'MEMORY_TIP';
+export type EditorialKind = 'CUSTOM_QUESTION' | 'CHAPTER' | 'TRAFFIC_SIGN' | 'MEMORY_TIP';
 export const editorial = {
   CUSTOM_QUESTION: {title:'Câu hỏi tự biên',resource:'questions'},
   CHAPTER: {title:'Chương',resource:'chapters'},
-  LEARNING_PROGRAM: {title:'Chương trình học',resource:'learning-programs'},
   TRAFFIC_SIGN: {title:'Biển báo giao thông',resource:'traffic-signs'},
   MEMORY_TIP: {title:'Mẹo ghi nhớ',resource:'memory-tips'},
 } as const;

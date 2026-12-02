@@ -13,7 +13,6 @@ type Option={content:string;isCorrect:boolean};
 const categories=['cam','nguy_hiem','hieu_lenh','chi_dan','phu'];
 const licenseList=['A1','A','B1','B','C1','C','D1','D2','D','BE','C1E','CE','D1E','D2E','DE'];
 const version=/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/;
-const programCode=/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 function parseCreated(value:unknown,kind:EditorialKind){
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Backend trả nguồn tạo mới không hợp lệ.');
  const r=value as Record<string,unknown>;
@@ -22,7 +21,7 @@ function parseCreated(value:unknown,kind:EditorialKind){
 }
 export function EditorialSourceCreation({kind,baseHref}:{kind:EditorialKind;baseHref:string}){
  const {access,can}=useAdminAccess(),router=useRouter();
- const [title,setTitle]=useState(''),[code,setCode]=useState(''),[description,setDescription]=useState(''),[proposedVersion,setProposedVersion]=useState('');
+ const [title,setTitle]=useState(''),[code,setCode]=useState(''),[proposedVersion,setProposedVersion]=useState('');
  const [contentType,setType]=useState('SINGLE_CHOICE'),[options,setOptions]=useState<Option[]>([{content:'',isCorrect:true},{content:'',isCorrect:false}]);
  const [bankVersion,setVersion]=useState(''),[sourceNumber,setSourceNumber]=useState(''),[sortOrder,setSort]=useState('');
  const [quickRule,setRule]=useState(''),[explanation,setExplanation]=useState(''),[category,setCategory]=useState('cam');
@@ -35,7 +34,6 @@ export function EditorialSourceCreation({kind,baseHref}:{kind:EditorialKind;base
    if(!actor||!token||actor!==access?.actorId)throw Error('Phiên Admin không hợp lệ.');
    if(!/^[A-Za-z0-9][A-Za-z0-9._-]{1,127}$/.test(proposedVersion))throw Error('Phiên bản bản nháp không hợp lệ.');
    const req:Record<string,unknown>={title:title.trim(),proposedVersion};
-   if(kind==='LEARNING_PROGRAM'){if(code&&!programCode.test(code))throw Error('Mã chương trình không hợp lệ.');req.code=code.trim();req.description=description.trim();}
    if(kind==='CUSTOM_QUESTION'){
      if(options.length<2||options.length>4||options.filter(o=>o.isCorrect).length!==1||options.some(o=>!o.content.trim()))throw Error('Cần 2–4 đáp án và đúng 1 đáp án đúng.');
      req.contentType=contentType;req.options=options.map(o=>({content:o.content.trim(),isCorrect:o.isCorrect}));req.explanation=explanation.trim();
@@ -65,8 +63,7 @@ export function EditorialSourceCreation({kind,baseHref}:{kind:EditorialKind;base
  <h2 className="font-semibold">Tạo đề xuất {editorial[kind].title} mới — bản nháp Admin</h2>
  <p className="text-xs text-muted-foreground">Bản mới chỉ được lưu trong bảng nháp riêng của Admin. Chưa ghi vào nguồn học viên; công bố vẫn bị khóa cho tới khi có quy trình duyệt và phát hành đầy đủ.</p>
  {field(kind==='CUSTOM_QUESTION'?'Nội dung câu hỏi':'Tiêu đề / Tên',title,setTitle)}{field('Mã phiên bản đề xuất',proposedVersion,setProposedVersion,128)}
- {(kind==='LEARNING_PROGRAM'||kind==='TRAFFIC_SIGN')&&field(kind==='TRAFFIC_SIGN'?'Mã biển báo':'Mã chương trình',code,setCode,100)}
- {kind==='LEARNING_PROGRAM'&&<label className="block space-y-1 text-sm"><span>Mô tả</span><textarea className="w-full rounded-lg border bg-background p-2" rows={3} maxLength={10000} value={description} onChange={e=>setDescription(e.target.value)}/></label>}
+ {kind==='TRAFFIC_SIGN'&&field('Mã biển báo',code,setCode,100)}
  {kind==='CUSTOM_QUESTION'&&<><label className="block space-y-1 text-sm"><span>Kiểu câu hỏi</span><select className="w-full rounded-lg border bg-background p-2" value={contentType} onChange={e=>{setType(e.target.value);if(e.target.value==='TRUE_FALSE')setOptions(x=>x.slice(0,2))}}><option value="SINGLE_CHOICE">Một đáp án đúng</option><option value="TRUE_FALSE">Đúng / Sai</option></select></label>{options.map((opt,i)=><div className="flex items-center gap-2" key={i}><input aria-label={`Đúng cho đáp án ${i+1}`} type="radio" name="correct" checked={opt.isCorrect} onChange={()=>setOptions(a=>a.map((o,j)=>({...o,isCorrect:i===j})))}/><Input aria-label={`Đáp án ${i+1}`} required maxLength={10000} value={opt.content} onChange={e=>setOptions(a=>a.map((o,j)=>i===j?{...o,content:e.target.value}:o))}/></div>)}{contentType==='SINGLE_CHOICE'&&<div className="flex gap-2"><Button type="button" variant="outline" disabled={options.length>=4} onClick={()=>setOptions(x=>[...x,{content:'',isCorrect:false}])}>Thêm đáp án</Button><Button type="button" variant="outline" disabled={options.length<=2} onClick={()=>setOptions(x=>x.slice(0,-1).map((o,i,a)=>({...o,isCorrect:a.some(z=>z.isCorrect)?o.isCorrect:i===0})))}>Bỏ đáp án cuối</Button></div>}</>}
  {(kind==='TRAFFIC_SIGN'||kind==='MEMORY_TIP')&&<>{field('Phiên bản nội dung',bankVersion,setVersion,64)}{field('Mã nguồn (số)',sourceNumber,setSourceNumber,7)}</>}
  {kind==='MEMORY_TIP'&&<>{field('Thứ tự',sortOrder,setSort,7)}{field('Quy tắc nhớ',quickRule,setRule,10000)}</>}

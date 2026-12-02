@@ -68,7 +68,7 @@ export function canAdmin(access: AdminAccess | null, resource: string, action: s
     // Verified current controllers: role-guarded draft creation; never grant publish/update/delete.
     return ["read", "create"].includes(action);
   }
-  if (["questions", "chapters", "learning-programs"].includes(resource)) {
+  if (["questions", "chapters"].includes(resource)) {
     return ["read", "create", "update", "delete"].includes(action) &&
       access.permissions.includes(`${resource}:${action}`);
   }
@@ -97,7 +97,6 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
     case "traffic-signs": return canAdmin(access, "traffic-signs", "read");
     case "memory-tips": return canAdmin(access, "memory-tips", "read");
     case "chapters": return canAdmin(access, "chapters", "read") && canAdmin(access, "questions", "read");
-    case "programs": return canAdmin(access, "learning-programs", "read") && canAdmin(access, "chapters", "read");
     case "exams": return ["exam", "exam_version", "exam_structure", "exam_rule", "exam_criteria"].every((r) => canAdmin(access, r, "read"));
     case "exam-structures": return canAdmin(access, "exam_structure", "read");
     case "exam-criteria": return canAdmin(access, "exam_criteria", "read");

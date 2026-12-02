@@ -29,7 +29,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavGroup[] = [
     id: "theory", label: "Nội dung lý thuyết", items: [
       { id: "questions", readiness: "partial", label: "Ngân hàng câu hỏi", href: "/admin/questions", icon: "questions", resource: "questions", implemented: true },
       { id: "chapters", readiness: "partial", label: "Quản lý chương", href: "/admin/chapters", icon: "chapters", resource: "chapters", implemented: true },
-      { id: "programs", readiness: "partial", label: "Chương trình học", href: "/admin/programs", icon: "programs", resource: "learning-programs", implemented: true },
       { id: "traffic-signs", readiness: "partial", label: "Biển báo giao thông", href: "/admin/traffic-signs", icon: "signs", resource: "traffic-signs", implemented: true },
       { id: "memory-tips", readiness: "partial", label: "Mẹo ghi nhớ", href: "/admin/memory-tips", icon: "tips", resource: "memory-tips", implemented: true },
       { id: "practice-exam-sets", readiness: "partial", label: "Bộ đề luyện tập", href: "/admin/practice-exam-sets", icon: "exams", resource: "practice-exam-sets", implemented: true },
