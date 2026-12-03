@@ -13,7 +13,28 @@ export type PresetQuestionItem = {
   replacedBySourceQuestionId: number | null;
   replacedByQuestionText: string | null;
 };
-export type PresetSummary = { id:string;logicalSetId:string;code:string;title:string;licenseClass:string;bankVersion:string;versionNumber:number;totalQuestions:number;durationMinutes:number;status:string;revision:number;validationStatus:string;updatedAt:string|null;canPublish:boolean;displayOrder:number|null;hasMissingQuestions:boolean;active:boolean };
+export type PresetSummary = {
+  id:string;
+  logicalSetId:string;
+  code:string;
+  title:string;
+  licenseClass:string;
+  bankVersion:string;
+  versionNumber:number;
+  totalQuestions:number;
+  durationMinutes:number;
+  status:string;
+  revision:number;
+  validationStatus:string;
+  updatedAt:string|null;
+  canPublish:boolean;
+  displayOrder:number|null;
+  hasMissingQuestions:boolean;
+  active:boolean;
+  latestVersionNumber:number;
+  latestVersionId:string;
+  versionNumbers:number[];
+};
 export type PresetDetail = {metadata:PresetSummary;sourceQuestionIds:number[];questionItems:PresetQuestionItem[]};
 export type PresetPage = {items:PresetSummary[];total:number;limit:number;offset:number};
 export type MatrixPolicy = {licenseClass:string;bankVersion:string;matrixPolicyVersion:string|null;totalQuestions:number;durationMinutes:number;requiredCorrect:number;criticalQuestionCount:number;chapterQuotas:Record<string,number>;effectiveFrom:string|null;effectiveUntil:string|null;policyVersioned:boolean;editable:boolean};
@@ -28,7 +49,38 @@ const integer=(v:unknown,name:string)=>{if(typeof v!=='number'||!Number.isSafeIn
 const boolean=(v:unknown,name:string)=>{if(typeof v!=='boolean')throw Error(`Sai trường ${name} của backend.`);return v};
 const uuid=(v:unknown,name:string)=>{const s=str(v,name);if(!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s))throw Error(`Mã ${name} không hợp lệ.`);return s};
 export const validId=(id:string)=>/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id);
-export function presetSummary(v:unknown):PresetSummary {const o=obj(v,'preset');const st=str(o.status,'status');return {id:uuid(o.id,'id'),logicalSetId:uuid(o.logicalSetId,'logicalSetId'),code:str(o.code,'code'),title:str(o.title,'title'),licenseClass:str(o.licenseClass,'licenseClass'),bankVersion:str(o.bankVersion,'bankVersion'),versionNumber:integer(o.versionNumber,'versionNumber'),totalQuestions:integer(o.totalQuestions,'totalQuestions'),durationMinutes:integer(o.durationMinutes,'durationMinutes'),status:st,revision:integer(o.revision,'revision'),validationStatus:str(o.validationStatus,'validationStatus'),updatedAt:nullable(o.updatedAt,'updatedAt'),canPublish:boolean(o.canPublish,'canPublish'),displayOrder:o.displayOrder===undefined?null:integer(o.displayOrder,'displayOrder'),hasMissingQuestions:typeof o.hasMissingQuestions==='boolean'?o.hasMissingQuestions:false,active:typeof o.active==='boolean'?o.active:st==='PUBLISHED'}}
+export function presetSummary(v:unknown):PresetSummary {
+  const o=obj(v,'preset');
+  const st=str(o.status,'status');
+  const id=uuid(o.id,'id');
+  const versionNumber=integer(o.versionNumber,'versionNumber');
+  const latestVersionNumber=typeof o.latestVersionNumber==='number'&&Number.isSafeInteger(o.latestVersionNumber)&&o.latestVersionNumber>=1?o.latestVersionNumber:versionNumber;
+  const latestVersionId=typeof o.latestVersionId==='string'&&validId(o.latestVersionId)?o.latestVersionId:id;
+  const versionNumbers=Array.isArray(o.versionNumbers)&&o.versionNumbers.length>0?o.versionNumbers.filter((n):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=1):[versionNumber];
+  const isArchived=st==='ARCHIVED';
+  return {
+    id,
+    logicalSetId:uuid(o.logicalSetId,'logicalSetId'),
+    code:str(o.code,'code'),
+    title:str(o.title,'title'),
+    licenseClass:str(o.licenseClass,'licenseClass'),
+    bankVersion:str(o.bankVersion,'bankVersion'),
+    versionNumber,
+    totalQuestions:integer(o.totalQuestions,'totalQuestions'),
+    durationMinutes:integer(o.durationMinutes,'durationMinutes'),
+    status:st,
+    revision:integer(o.revision,'revision'),
+    validationStatus:str(o.validationStatus,'validationStatus'),
+    updatedAt:nullable(o.updatedAt,'updatedAt'),
+    canPublish:boolean(o.canPublish,'canPublish'),
+    displayOrder:o.displayOrder===undefined?null:integer(o.displayOrder,'displayOrder'),
+    hasMissingQuestions:!isArchived&&typeof o.hasMissingQuestions==='boolean'?o.hasMissingQuestions:false,
+    active:typeof o.active==='boolean'?o.active:st==='PUBLISHED',
+    latestVersionNumber,
+    latestVersionId,
+    versionNumbers,
+  };
+}
 export function presetPage(v:unknown):PresetPage{const o=obj(v,'preset page');if(!Array.isArray(o.items))throw Error('Backend thiếu danh sách bộ đề.');const total=integer(o.total,'total'),limit=integer(o.limit,'limit'),offset=integer(o.offset,'offset');if(limit<1||limit>100||o.items.length>limit)throw Error('Phân trang bộ đề không hợp lệ.');return {items:o.items.map(presetSummary),total,limit,offset}}
 export function presetDetail(v:unknown):PresetDetail{const o=obj(v,'preset detail');if(!Array.isArray(o.sourceQuestionIds))throw Error('Backend thiếu danh sách câu nguồn.');const ids=o.sourceQuestionIds.map(x=>integer(x,'sourceQuestionId'));if(ids.some(x=>x<1))throw Error('Danh sách câu nguồn không hợp lệ.');const rawItems=Array.isArray(o.questionItems)?o.questionItems:[];const questionItems=rawItems.map((raw)=>{const q=obj(raw,'questionItem');return {order:integer(q.order,'order'),questionId:integer(q.questionId,'questionId'),sourceQuestionId:integer(q.sourceQuestionId,'sourceQuestionId'),chapter:integer(q.chapter,'chapter'),chapterId:q.chapterId==null?null:uuid(q.chapterId,'chapterId'),chapterTitle:nullable(q.chapterTitle,'chapterTitle'),questionText:str(q.questionText,'questionText'),active:typeof q.active==='boolean'?q.active:true,criticalForLicense:typeof q.criticalForLicense==='boolean'?q.criticalForLicense:false,replacedByQuestionId:typeof q.replacedByQuestionId==='number'?q.replacedByQuestionId:null,replacedBySourceQuestionId:typeof q.replacedBySourceQuestionId==='number'?q.replacedBySourceQuestionId:null,replacedByQuestionText:nullable(q.replacedByQuestionText,'replacedByQuestionText')};});return {metadata:presetSummary(o.metadata),sourceQuestionIds:ids,questionItems}}
 export function matrixPolicy(v:unknown):MatrixPolicy{const o=obj(v,'matrix');const quotas=obj(o.chapterQuotas,'chapterQuotas');const chapters:Record<string,number>={};for(const [chapter,count] of Object.entries(quotas)){if(!/^[1-9]\d*$/.test(chapter))throw Error('Mã chương từ backend không hợp lệ.');chapters[chapter]=integer(count,'chapterQuotas')};const totalQuestions=integer(o.totalQuestions,'totalQuestions'),requiredCorrect=integer(o.requiredCorrect,'requiredCorrect'),criticalQuestionCount=integer(o.criticalQuestionCount,'criticalQuestionCount');if(requiredCorrect>totalQuestions||criticalQuestionCount>totalQuestions)throw Error('Cấu hình ma trận không nhất quán.');return {licenseClass:str(o.licenseClass,'licenseClass'),bankVersion:str(o.bankVersion,'bankVersion'),matrixPolicyVersion:nullable(o.matrixPolicyVersion,'matrixPolicyVersion'),totalQuestions,durationMinutes:integer(o.durationMinutes,'durationMinutes'),requiredCorrect,criticalQuestionCount,chapterQuotas:chapters,effectiveFrom:nullable(o.effectiveFrom,'effectiveFrom'),effectiveUntil:nullable(o.effectiveUntil,'effectiveUntil'),policyVersioned:boolean(o.policyVersioned,'policyVersioned'),editable:boolean(o.editable,'editable')}}
