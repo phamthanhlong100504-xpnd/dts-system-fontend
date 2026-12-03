@@ -113,11 +113,11 @@ export function usePublishQuestion() {
   const queryClient = useQueryClient();
   return useAdminMutation("questions", "update", {
     mutationFn: (id: string) => publishQuestionApi(id),
-    onSuccess: (_data, id) => {
+    onSuccess: async (_data, id) => {
       queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "question", id] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
     },
   });
 }
@@ -126,11 +126,11 @@ export function useArchiveQuestion() {
   const queryClient = useQueryClient();
   return useAdminMutation("questions", "update", {
     mutationFn: (id: string) => archiveQuestionApi(id),
-    onSuccess: (_data, id) => {
+    onSuccess: async (_data, id) => {
       queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "question", id] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
     },
   });
 }
@@ -140,10 +140,10 @@ export function useReviseQuestion() {
   return useAdminMutation("questions", "update", {
     mutationFn: ({ id, payload }: { id: string; payload?: ReviseQuestionPayload }) =>
       reviseQuestionApi(id, payload),
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
-      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
     },
   });
 }

@@ -50,6 +50,7 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
  const [matrixLicense, setMatrixLicense] = useState(initialLicense);
  const [resolvingId, setResolvingId] = useState<string | null>(null);
  const [resolveError, setResolveError] = useState('');
+ const [showAllAffected, setShowAllAffected] = useState(false);
  const permitted = Boolean(access && !error && can('practice-exam-sets', 'read'));
  const who = access?.actorId ?? '';
  const list = useQuery({ queryKey: ['admin', 'admin04', 'practice', who, filter], queryFn: ({ signal }) => listPractice(who, filter, signal), enabled: permitted && tab === 'presets', retry: false });
@@ -98,7 +99,7 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
      </div>
      {resolveError && <p className="text-sm font-medium text-destructive">{resolveError}</p>}
      <div className="space-y-2">
-      {affected.data.map(item => {
+      {(showAllAffected ? affected.data : affected.data.slice(0, 5)).map(item => {
        const allReplaced = item.missingQuestions.every(m => m.resolutionType === 'REPLACED' && m.suggestedQuestionId != null);
        return (
         <div key={item.presetId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3.5 text-sm">
@@ -131,6 +132,11 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
        );
       })}
      </div>
+     {affected.data.length > 5 && (
+      <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setShowAllAffected(x => !x)}>
+       {showAllAffected ? 'Thu gọn danh sách cảnh báo' : `Xem tất cả ${affected.data.length} bộ đề cần cập nhật`}
+      </Button>
+     )}
     </section>
    )}
    <form className={`${styles.panel} ${styles.practiceFilterBar}`} onSubmit={e => { e.preventDefault(); setFilter({ ...draft, page: 0 }); }}>
