@@ -19,7 +19,6 @@ import { adminQuestionTypeLabel } from "@/features/admin/foundation/admin-ui-lab
 import { AdminCan } from "@/features/admin/foundation/admin-access-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -49,6 +48,35 @@ import { useAdminUnsavedChanges } from "@/features/admin/foundation/use-admin-un
 import { AdminLeaveDialog } from "@/features/admin/foundation/components/admin-leave-dialog";
 import { adminFailure } from "@/features/admin/foundation/admin-errors";
 import styles from "@/app/admin/chapters/admin-chapters.module.css";
+
+function ChapterStatusBadge({ status }: { status: string }) {
+  if (status === "PUBLISHED") {
+    return (
+      <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+        Đã xuất bản
+      </Badge>
+    );
+  }
+  if (status === "ARCHIVED") {
+    return (
+      <Badge variant="secondary" className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+        Đã lưu trữ
+      </Badge>
+    );
+  }
+  if (status === "HIDDEN") {
+    return (
+      <Badge variant="secondary" className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+        Đang ẩn
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="secondary" className="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+      Bản nháp
+    </Badge>
+  );
+}
 
 export function ChaptersWorkspace() {
   const { data: chapters = [], isLoading, isError: chaptersError, refetch: reloadChapters } = useAdminChapters();
@@ -216,7 +244,7 @@ export function ChaptersWorkspace() {
   };
 
   return (
-    <div className="space-y-4" data-testid="admin-chapters">
+    <div className={styles.workspaceShell} data-testid="admin-chapters">
       <AdminLeaveDialog open={leave.leaveOpen} onCancel={leave.cancelLeave} onLeave={leave.confirmLeave} />
       {creationUncertain && (
         <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[14.5px]/6 text-amber-900">
@@ -229,25 +257,28 @@ export function ChaptersWorkspace() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[14.5px]/6 text-muted-foreground">
-          Quản lý cấu trúc chương biên soạn và gắn câu hỏi thuộc từng chương.
-        </p>
+      <div className={styles.toolbarBar}>
+        <div>
+          <h2 className="text-[16px] font-bold text-foreground">Chương biên soạn</h2>
+          <p className="mt-0.5 text-[14px]/5 text-muted-foreground">
+            Quản lý cấu trúc chương tùy chỉnh và sắp xếp câu hỏi thuộc từng chương.
+          </p>
+        </div>
         <AdminCan resource="chapters" action="create">
-          <Button onClick={() => (isCreating ? closeCreate() : setIsCreating(true))} className="gap-2">
+          <Button variant={isCreating ? "outline" : "default"} onClick={() => (isCreating ? closeCreate() : setIsCreating(true))} className="gap-2">
             <Plus className="h-4 w-4" /> {isCreating ? "Đóng biểu mẫu" : "Tạo chương mới"}
           </Button>
         </AdminCan>
       </div>
 
       {isCreating && (
-        <Card className={styles.createCard}>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
+        <section className={styles.createCard}>
+          <div className={styles.createCardHeader}>
+            <h3 className="flex items-center gap-2 text-base font-bold">
               <Sparkles className="h-4 w-4 text-primary" /> Thêm chương học mới
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+            </h3>
+          </div>
+          <div className={styles.createCardBody}>
             <div className="space-y-1.5">
               <label className="text-[14px]/5 font-semibold text-muted-foreground">Tên chương *</label>
               <Input
@@ -278,58 +309,57 @@ export function ChaptersWorkspace() {
                 </Button>
               </AdminCan>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
       <div className={styles.workspaceGrid}>
-        <div className={styles.workspaceSidebar}>
-          <Card className={styles.panelCard}>
-            <CardHeader className={styles.listHeader}>
-              <CardTitle className="flex items-center gap-2 text-[15px]/6 font-bold">
-                <FolderTree className="h-4 w-4 text-primary" /> Danh sách chương ({isLoading || chaptersError ? "—" : chapters.length})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className={styles.listBody}>
-              {isLoading ? (
-                Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)
-              ) : chaptersError ? (
-                <Button variant="outline" onClick={() => void reloadChapters()}>
-                  Thử lại
-                </Button>
-              ) : chapters.length === 0 ? (
-                <p className="py-6 text-center text-[14px]/5 text-muted-foreground">Chưa có chương nào trong hệ thống.</p>
-              ) : (
-                chapters.map((chapter) => {
-                  const isSelected = activeChapter?.id === chapter.id;
-                  return (
-                    <div
-                      key={chapter.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={isSelected}
-                      onClick={() => leave.requestLeave(() => { setSelectedChapterId(chapter.id); setIsEditingInfo(false); })}
-                      onKeyDown={(event) => {
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          leave.requestLeave(() => { setSelectedChapterId(chapter.id); setIsEditingInfo(false); });
-                        }
-                      }}
-                      className={`${styles.chapterListItem} ${isSelected ? styles.selectedChapter : styles.unselectedChapter}`}
-                    >
-                      <FolderTree className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px]/5 font-medium text-foreground">{chapter.title}</p>
-                      </div>
-                      <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[14px]/5 uppercase">
-                        {({ DRAFT: "Bản nháp", PUBLISHED: "Đã xuất bản", ARCHIVED: "Đã lưu trữ", HIDDEN: "Đang ẩn" } as Record<string, string>)[chapter.status] ?? chapter.status}
-                      </Badge>
+        <section className={`${styles.workspaceSidebar} ${styles.panelCard}`}>
+          <div className={styles.listHeader}>
+            <div className={styles.listHeaderTitle}>
+              <FolderTree className="h-4 w-4" aria-hidden="true" />
+              <span>Danh sách chương ({isLoading || chaptersError ? "—" : chapters.length})</span>
+            </div>
+          </div>
+          <div className={styles.listBody}>
+            {isLoading ? (
+              Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)
+            ) : chaptersError ? (
+              <Button variant="outline" onClick={() => void reloadChapters()}>
+                Thử lại
+              </Button>
+            ) : chapters.length === 0 ? (
+              <p className="py-6 text-center text-[14px]/5 text-muted-foreground">Chưa có chương nào trong hệ thống.</p>
+            ) : (
+              chapters.map((chapter) => {
+                const isSelected = activeChapter?.id === chapter.id;
+                return (
+                  <div
+                    key={chapter.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
+                    onClick={() => leave.requestLeave(() => { setSelectedChapterId(chapter.id); setIsEditingInfo(false); })}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        leave.requestLeave(() => { setSelectedChapterId(chapter.id); setIsEditingInfo(false); });
+                      }
+                    }}
+                    className={`${styles.chapterListItem} ${isSelected ? styles.selectedChapter : styles.unselectedChapter}`}
+                  >
+                    <div className={styles.chapterItemTop}>
+                      <FolderTree className="h-4 w-4" aria-hidden="true" />
+                      <p className={styles.chapterItemTitle}>{chapter.title}</p>
+                    </div>
+                    <div className={styles.chapterItemMeta}>
+                      <ChapterStatusBadge status={chapter.status} />
                       <AdminCan resource="chapters" action="delete">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
                           disabled={deletingId === chapter.id || chapter.status !== "DRAFT"}
                           title={chapter.status !== "DRAFT" ? "Chỉ có thể xóa chương đang ở trạng thái bản nháp" : "Xóa chương"}
                           onClick={(e) => {
@@ -337,148 +367,149 @@ export function ChaptersWorkspace() {
                             handleDelete(chapter.id, chapter.title);
                           }}
                         >
-                          {deletingId === chapter.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                          {deletingId === chapter.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         </Button>
                       </AdminCan>
                     </div>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
 
-        <div className={styles.workspaceMain}>
-          <Card className={styles.panelCard}>
-            <CardHeader className={styles.detailHeader}>
-              <div>
-                <CardTitle className="flex items-center gap-2 text-base font-bold">
-                  {activeChapter ? activeChapter.title : "Chọn chương để xem chi tiết"}
-                  {activeChapter && editable && (
-                    <AdminCan resource="chapters" action="update">
-                      <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-primary" onClick={handleOpenEditInfo}>
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </AdminCan>
-                  )}
-                </CardTitle>
-              </div>
-              {activeChapter && (
-                <div className={styles.chapterActions}>
-                  <LifecycleButton key={activeChapter.id} subject={{ kind: "CHAPTER", id: activeChapter.id }} />
-                  <AdminCan resource="chapters" action="update">
-                    <Button size="sm" onClick={() => setIsAddingQuestion(true)} className="gap-2" disabled={!editable || busy}>
-                      <Plus className="h-4 w-4" /> Thêm câu hỏi
-                    </Button>
-                  </AdminCan>
-                </div>
+        <section className={`${styles.workspaceMain} ${styles.panelCard}`}>
+          <div className={styles.detailHeader}>
+            <div className={styles.detailTitleRow}>
+              <h3 className={styles.detailTitle}>
+                {activeChapter ? activeChapter.title : "Chọn chương để xem chi tiết"}
+              </h3>
+              {activeChapter && editable && (
+                <AdminCan resource="chapters" action="update">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-primary" onClick={handleOpenEditInfo}>
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </Button>
+                </AdminCan>
               )}
-            </CardHeader>
-            <CardContent className="space-y-6 pt-6">
-              {activeChapter ? (
-                <>
-                  {isEditingInfo ? (
-                    <div className={styles.editCard}>
-                      <div className="space-y-1.5">
-                        <label className="text-[14px]/5 font-semibold text-muted-foreground">Tên chương</label>
-                        <Input disabled={busy} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-[14px]/5 font-semibold text-muted-foreground">Mô tả chương</label>
-                        <Input disabled={busy} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} />
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        <Button variant="outline" size="sm" onClick={closeEdit}>Hủy</Button>
-                        <AdminCan resource="chapters" action="update">
-                          <Button size="sm" onClick={handleSaveEditInfo} disabled={!editable || busy}>
-                            {updateMutation.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-                            Lưu thay đổi
-                          </Button>
-                        </AdminCan>
-                      </div>
+            </div>
+            {activeChapter && (
+              <div className={styles.chapterActions}>
+                <LifecycleButton key={activeChapter.id} subject={{ kind: "CHAPTER", id: activeChapter.id }} />
+                <AdminCan resource="chapters" action="update">
+                  <Button size="sm" onClick={() => setIsAddingQuestion(true)} className="gap-2" disabled={!editable || busy}>
+                    <Plus className="h-4 w-4" /> Thêm câu hỏi
+                  </Button>
+                </AdminCan>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.detailBody}>
+            {activeChapter ? (
+              <>
+                {isEditingInfo ? (
+                  <div className={styles.editCard}>
+                    <div className="space-y-1.5">
+                      <label className="text-[14px]/5 font-semibold text-muted-foreground">Tên chương</label>
+                      <Input disabled={busy} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[14px]/5 font-semibold text-muted-foreground">Mô tả chương</label>
+                      <Input disabled={busy} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" onClick={closeEdit}>Hủy</Button>
+                      <AdminCan resource="chapters" action="update">
+                        <Button size="sm" onClick={handleSaveEditInfo} disabled={!editable || busy}>
+                          {updateMutation.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+                          Lưu thay đổi
+                        </Button>
+                      </AdminCan>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.descriptionCard}>
+                    <span className={styles.descriptionLabel}>
+                      <FileText className="h-3.5 w-3.5" /> Mô tả chương
+                    </span>
+                    <p className="text-[15px]/6 leading-relaxed text-foreground">
+                      {activeChapter.description || "Chưa có mô tả."}
+                    </p>
+                  </div>
+                )}
+
+                <div className={styles.questionSection}>
+                  <div className={styles.questionSectionHead}>
+                    <h3>Danh sách câu hỏi trong chương</h3>
+                    {chapterDetail?.questionBlocks && (
+                      <Badge variant="outline">{chapterDetail.questionBlocks.length} câu</Badge>
+                    )}
+                  </div>
+                  {isLoadingDetail ? (
+                    <Skeleton className="h-24 w-full rounded-xl" />
+                  ) : detailError ? (
+                    <p role="alert" className="text-[15px]/6 text-destructive">
+                      {adminFailure(detailFailure, "Không tải được liên kết của chương.").message}{" "}
+                      <Button variant="outline" size="sm" onClick={() => void reloadDetail()}>Thử lại</Button>
+                    </p>
+                  ) : chapterDetail?.questionBlocks?.length === 0 ? (
+                    <div className="rounded-xl border border-dashed py-8 text-center text-[15px]/6 text-muted-foreground">
+                      Chưa có câu hỏi nào. Bấm &quot;Thêm câu hỏi&quot; để lấy từ Ngân hàng.
                     </div>
                   ) : (
-                    <div className={styles.descriptionCard}>
-                      <div className="mb-1 flex items-center justify-between text-[14px]/5 text-muted-foreground">
-                        <span className="flex items-center gap-1 font-semibold uppercase tracking-wider">
-                          <FileText className="h-3.5 w-3.5" /> Mô tả chương
-                        </span>
-                      </div>
-                      <p className="text-[15px]/6 leading-relaxed text-foreground">
-                        {activeChapter.description || "Chưa có mô tả."}
-                      </p>
-                    </div>
-                  )}
-
-                  <div className={styles.questionSection}>
-                    <h3 className="text-[15px]/6 font-semibold">Danh sách câu hỏi trong chương</h3>
-                    {isLoadingDetail ? (
-                      <Skeleton className="h-20 w-full rounded-xl" />
-                    ) : detailError ? (
-                      <p role="alert" className="text-[15px]/6 text-destructive">
-                        {adminFailure(detailFailure, "Không tải được liên kết của chương.").message}{" "}
-                        <Button variant="outline" size="sm" onClick={() => void reloadDetail()}>Thử lại</Button>
-                      </p>
-                    ) : chapterDetail?.questionBlocks?.length === 0 ? (
-                      <div className="rounded-xl border border-dashed py-8 text-center text-[15px]/6 text-muted-foreground">
-                        Chưa có câu hỏi nào. Bấm &quot;Thêm câu hỏi&quot; để lấy từ Ngân hàng.
-                      </div>
-                    ) : (
-                      <div className={styles.questionBlockList}>
-                        {chapterDetail?.questionBlocks?.map((block, index) => (
-                          <div key={block.id} className={styles.questionBlock}>
-                            <div className="flex shrink-0 flex-col gap-1">
-                              <AdminCan resource="chapters" action="update">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-5 w-5"
-                                  onClick={() => handleMove(index, "up")}
-                                  disabled={!editable || busy || index === 0 || chapterDetail.questionBlocks.some((b) => b.parentId)}
-                                >
-                                  <ArrowUp className="h-3 w-3" />
-                                </Button>
-                              </AdminCan>
-                              <AdminCan resource="chapters" action="update">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-5 w-5"
-                                  onClick={() => handleMove(index, "down")}
-                                  disabled={!editable || busy || index === chapterDetail.questionBlocks.length - 1 || chapterDetail.questionBlocks.some((b) => b.parentId)}
-                                >
-                                  <ArrowDown className="h-3 w-3" />
-                                </Button>
-                              </AdminCan>
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-[15px]/6 font-medium">{block.title}</p>
-                            </div>
+                    <div className={styles.questionBlockList}>
+                      {chapterDetail?.questionBlocks?.map((block, index) => (
+                        <div key={block.id} className={styles.questionBlock}>
+                          <div className="flex shrink-0 flex-col gap-0.5">
                             <AdminCan resource="chapters" action="update">
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="text-muted-foreground hover:text-destructive"
-                                disabled={!editable || busy || chapterDetail.questionBlocks.some((b) => b.parentId === block.id)}
-                                onClick={() => handleRemoveQuestion(block.id)}
+                                className="h-5 w-5"
+                                onClick={() => handleMove(index, "up")}
+                                disabled={!editable || busy || index === 0 || chapterDetail.questionBlocks.some((b) => b.parentId)}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <ArrowUp className="h-3 w-3" />
+                              </Button>
+                            </AdminCan>
+                            <AdminCan resource="chapters" action="update">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5"
+                                onClick={() => handleMove(index, "down")}
+                                disabled={!editable || busy || index === chapterDetail.questionBlocks.length - 1 || chapterDetail.questionBlocks.some((b) => b.parentId)}
+                              >
+                                <ArrowDown className="h-3 w-3" />
                               </Button>
                             </AdminCan>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="py-12 text-center text-[15px]/6 text-muted-foreground">
-                  Vui lòng chọn hoặc tạo chương mới từ danh sách bên trái.
+                          <span className={styles.questionOrderBadge}>#{index + 1}</span>
+                          <p className={styles.questionBlockText}>{block.title}</p>
+                          <AdminCan resource="chapters" action="update">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              disabled={!editable || busy || chapterDetail.questionBlocks.some((b) => b.parentId === block.id)}
+                              onClick={() => handleRemoveQuestion(block.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </AdminCan>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+              </>
+            ) : (
+              <div className="py-12 text-center text-[15px]/6 text-muted-foreground">
+                Vui lòng chọn hoặc tạo chương mới từ danh sách bên trái.
+              </div>
+            )}
+          </div>
+        </section>
       </div>
 
       <Dialog open={isAddingQuestion} onOpenChange={setIsAddingQuestion}>
