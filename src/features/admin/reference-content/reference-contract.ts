@@ -23,7 +23,9 @@ export function readReferencePage(value: unknown, kind: ReferenceKind, filter: R
   for (const key of ["pageNumber", "pageSize", "totalElements", "totalPages"]) if (!Number.isSafeInteger(v[key]) || (v[key] as number) < 0) throw new Error("Hệ thống chưa trả phân trang hợp lệ.");
   if (!Array.isArray(v.content) || v.pageNumber !== filter.page || v.pageSize !== filter.size || typeof v.last !== "boolean" || v.totalPages !== Math.ceil((v.totalElements as number) / (v.pageSize as number)) || v.content.length > (v.pageSize as number)) throw new Error("Phân trang không khớp yêu cầu.");
   const content = v.content.map(x => readReference(x, kind));
-  if ((content.length > 0 && filter.page * filter.size + content.length > (v.totalElements as number)) || content.some(x => x.bankVersion !== filter.bankVersion || x.status !== "PUBLISHED" || (kind === "traffic-signs" && filter.category && "category" in x && x.category !== filter.category)) || new Set(content.map(x => x.id)).size !== content.length) throw new Error("Không hiển thị nội dung sai phiên bản hoặc trạng thái.");
+  const requestedVersion = filter.bankVersion.trim();
+  const distinctVersions = new Set(content.map(x => x.bankVersion));
+  if ((content.length > 0 && filter.page * filter.size + content.length > (v.totalElements as number)) || distinctVersions.size > 1 || (requestedVersion && content.some(x => x.bankVersion !== requestedVersion)) || content.some(x => x.status !== "PUBLISHED" || (kind === "traffic-signs" && filter.category && "category" in x && x.category !== filter.category)) || new Set(content.map(x => x.id)).size !== content.length) throw new Error("Không hiển thị nội dung sai phiên bản hoặc trạng thái.");
   return { content, pageNumber: v.pageNumber as number, pageSize: v.pageSize as number, totalElements: v.totalElements as number, totalPages: v.totalPages as number, last: v.last };
 }
 export function validateReferenceDraft(f: DraftFields, kind: ReferenceKind): string | null {

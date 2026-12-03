@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus, Search, Pencil, Trash2, Loader2, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,8 @@ import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OfficialBankBrowser } from "@/features/admin/components/official-bank-browser";
-import { AdminCan } from "@/features/admin/foundation/admin-access-provider";
+import { ChaptersWorkspace } from "@/features/admin/questions/chapters-workspace";
+import { AdminCan, useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { AdminPageHeader } from "@/features/admin/foundation/components/admin-page-header";
 import { adminQuestionTypeLabel } from "@/features/admin/foundation/admin-ui-labels";
 import { useAdminQuestionDetail, useAdminQuestions, useDeleteQuestion } from "@/features/admin/use-admin-content";
@@ -36,6 +38,25 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function AdminQuestionsPage() {
+  return (
+    <Suspense fallback={<div className={styles.page}><Skeleton className="h-48 w-full rounded-2xl" /></div>}>
+      <AdminQuestionsPageContent />
+    </Suspense>
+  );
+}
+
+function AdminQuestionsPageContent() {
+  const searchParams = useSearchParams();
+  const { can } = useAdminAccess();
+  const canReadChapters = can("chapters", "read");
+  const requestedTab = searchParams.get("tab");
+  const [manualTab, setManualTab] = useState<"official" | "others" | "chapters" | null>(null);
+  const sectionTab: "official" | "others" | "chapters" = manualTab
+    ?? (requestedTab === "chapters" && canReadChapters
+      ? "chapters"
+      : requestedTab === "others"
+        ? "others"
+        : "official");
   const [activeTab, setActiveTab] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(0);
@@ -92,7 +113,7 @@ export default function AdminQuestionsPage() {
     <div className={styles.page}>
       <AdminPageHeader
         title="Ngân hàng câu hỏi"
-        description="Tra cứu ngân hàng chuẩn theo hạng GPLX và quản lý các câu hỏi biên soạn trong hệ thống."
+        description="Tra cứu ngân hàng chuẩn theo hạng GPLX, quản lý câu hỏi biên soạn và cấu trúc chương học."
         actions={(
           <AdminCan resource="questions" action="create">
             <Button asChild className="gap-2">
@@ -105,10 +126,13 @@ export default function AdminQuestionsPage() {
         )}
       />
 
-      <Tabs defaultValue="official" className={styles.tabShell}>
+      <Tabs value={sectionTab} onValueChange={(value) => setManualTab(value as "official" | "others" | "chapters")} className={styles.tabShell}>
         <TabsList className={styles.tabList}>
           <TabsTrigger value="official" className={styles.tabTrigger}>Ngân hàng chuẩn</TabsTrigger>
           <TabsTrigger value="others" className={styles.tabTrigger}>Câu hỏi biên soạn</TabsTrigger>
+          {canReadChapters && (
+            <TabsTrigger value="chapters" className={styles.tabTrigger}>Quản lý chương</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="official" className="space-y-4">
@@ -237,6 +261,12 @@ export default function AdminQuestionsPage() {
             </div>
           </section>
         </TabsContent>
+
+        {canReadChapters && (
+          <TabsContent value="chapters" className="space-y-4">
+            <ChaptersWorkspace />
+          </TabsContent>
+        )}
       </Tabs>
 
       <Dialog open={!!viewingId} onOpenChange={(open) => !open && setViewingId(null)}>

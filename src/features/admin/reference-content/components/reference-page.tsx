@@ -23,7 +23,7 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
   const { access, can, error } = useAdminAccess();
   const traffic = kind === "traffic-signs";
   const title = traffic ? "Biển báo giao thông" : "Mẹo ghi nhớ";
-  const [version, setVersion] = useState("");
+  const defaultBankVersion = traffic ? "dts-traffic-signs-v1" : "dts-2026-600-v1";
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState<ReferenceFilter>({ bankVersion: "", keyword: "", category: "", page: 0, size: 20 });
@@ -34,26 +34,27 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
   const query = useQuery({
     queryKey: ["admin", kind, access?.actorId, "published", filter],
     queryFn: ({ signal }) => listReference(kind, filter, signal),
-    enabled: !error && can(kind, "read") && Boolean(filter.bankVersion),
+    enabled: !error && can(kind, "read"),
     retry: false,
     staleTime: 0,
     gcTime: 0,
   });
   const detail = useQuery({
-    queryKey: ["admin", kind, access?.actorId, "detail", filter.bankVersion, selected],
-    queryFn: ({ signal }) => detailReference(kind, selected!, filter.bankVersion, signal),
-    enabled: !error && Boolean(selected && filter.bankVersion),
+    queryKey: ["admin", kind, access?.actorId, "detail", selected],
+    queryFn: ({ signal }) => detailReference(kind, selected!, "", signal),
+    enabled: !error && Boolean(selected),
     retry: false,
     staleTime: 0,
     gcTime: 0,
   });
   const data = query.data;
+  const latestBankVersion = data?.content[0]?.bankVersion ?? defaultBankVersion;
 
   return (
     <div className={styles.page} data-testid={`admin-${kind}-page`}>
       <AdminPageHeader
         title={title}
-        description={traffic ? "Tra cứu và quản lý nội dung biển báo theo từng phiên bản." : "Tra cứu và quản lý các nội dung giúp học viên ghi nhớ kiến thức."}
+        description={traffic ? "Hiển thị danh sách biển báo giao thông thuộc phiên bản mới nhất." : "Hiển thị danh sách mẹo ghi nhớ thuộc phiên bản mới nhất."}
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline"><Link href={versionHref}>Bản nháp & phiên bản</Link></Button>
@@ -67,14 +68,10 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
         onSubmit={e => {
           e.preventDefault();
           setSelected(null);
-          setFilter({ bankVersion: version.trim(), keyword, category, page: 0, size: filter.size });
+          setFilter({ bankVersion: "", keyword, category, page: 0, size: filter.size });
         }}
       >
-        <div className={traffic ? styles.formGridFour : styles.formGridThree}>
-          <label className="flex flex-col gap-2 font-semibold">
-            Phiên bản nội dung *
-            <Input maxLength={64} required value={version} onChange={e => setVersion(e.target.value)} placeholder="Nhập phiên bản" />
-          </label>
+        <div className={traffic ? styles.formGridThree : `${styles.formGrid} items-end`}>
           <label className="flex flex-col gap-2 font-semibold">
             {traffic ? "Tìm biển báo" : "Tìm mẹo ghi nhớ"}
             <Input value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="Nhập nội dung cần tìm" />
@@ -88,22 +85,25 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
               </select>
             </label>
           )}
-          <Button type="submit" className="h-[42px] whitespace-nowrap" disabled={!version.trim() || query.isFetching}>
+          <Button type="submit" className="h-[42px] whitespace-nowrap" disabled={query.isFetching}>
             <Search className="size-4" />Tìm kiếm
           </Button>
         </div>
       </form>
 
-      {!filter.bankVersion ? (
-        <AdminPageState state="empty" title="Chọn phiên bản nội dung để xem danh sách" />
-      ) : query.isPending ? (
+      {query.isPending ? (
         <AdminPageState state="loading" />
       ) : query.isError ? (
         <AdminPageState state="error" error={query.error} onRetry={() => void query.refetch()} />
       ) : data && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px]/6"><strong>{data.totalElements}</strong> nội dung phù hợp</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[15px]/6"><strong>{data.totalElements}</strong> nội dung phù hợp</p>
+              {data.content[0]?.bankVersion && (
+                <Badge variant="secondary">Phiên bản mới nhất: {data.content[0].bankVersion}</Badge>
+              )}
+            </div>
             <Button type="button" size="sm" variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>Tải lại</Button>
           </div>
           <div className={styles.tableCard}>
@@ -172,7 +172,7 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
             <DialogTitle>Tạo bản nháp {traffic ? "biển báo" : "mẹo ghi nhớ"}</DialogTitle>
             <DialogDescription className="sr-only">Biên soạn nội dung mới</DialogDescription>
           </DialogHeader>
-          <ReferenceEditor key={creating ? "open" : "closed"} kind={kind} bankVersion={filter.bankVersion || version.trim()} onClose={() => setCreating(false)} registerClose={handler => { closeEditor.current = handler; }} />
+          <ReferenceEditor key={creating ? "open" : "closed"} kind={kind} bankVersion={latestBankVersion} onClose={() => setCreating(false)} registerClose={handler => { closeEditor.current = handler; }} />
         </DialogContent>
       </Dialog>
     </div>
