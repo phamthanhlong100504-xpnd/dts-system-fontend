@@ -19,7 +19,10 @@ interface Props { view?: "questions" | "chapters"; onPick?: (question: OfficialB
 export function OfficialBankBrowser({ view = "questions", onPick, excludedIds = [], isPicking = false, selectionBankVersion, showVersionLink = true, questionsView = false, chapterVersionHref }: Props) {
   const { access, can, error } = useAdminAccess(); const catalog = useLicenseCatalog();
   const refined = questionsView || Boolean(chapterVersionHref);
-  const [license, setLicense] = useState(""); const [chapterId, setChapter] = useState(""); const [search, setSearch] = useState("");
+  const [selectedLicense, setSelectedLicense] = useState<string | null>(null);
+  const defaultLicense = catalog.data?.find((item) => item.code === "A")?.code ?? catalog.data?.[0]?.code ?? "";
+  const license = selectedLicense ?? defaultLicense;
+  const [chapterId, setChapter] = useState(""); const [search, setSearch] = useState("");
   const [critical, setCritical] = useState(false); const [hasMedia, setHasMedia] = useState(false); const [page, setPage] = useState(0);
   const selected = catalog.data?.find((item) => item.code === license); const bankVersion = selected?.bankVersion ?? "";
   const bank = useQuery({ queryKey: ["admin", "official-bank", access?.actorId, license, bankVersion], queryFn: ({ signal }) => fetchOfficialBank(bankVersion, license, signal), enabled: !error && can("questions", "read") && Boolean(license && bankVersion), retry: false, staleTime: 0 });
@@ -34,7 +37,7 @@ export function OfficialBankBrowser({ view = "questions", onPick, excludedIds = 
     <section className={refined ? styles.browserCard : "space-y-4 rounded-2xl border bg-card p-5 shadow-sm"}>
       <div className={refined ? styles.browserHeader : "flex flex-wrap items-start justify-between gap-3"}><div><h3 className={refined ? "text-[18px] font-bold" : undefined}>{view === "chapters" ? "Chương ngân hàng chuẩn" : "Ngân hàng câu hỏi chuẩn"}</h3><p className={refined ? styles.browserDescription : "mt-2 text-[15px]/6 text-muted-foreground"}>{view === "chapters" ? "Xem chương và câu hỏi theo từng hạng GPLX." : "Tra cứu ngân hàng chuẩn theo hạng GPLX và phiên bản đã chọn."}</p></div>{showVersionLink && <Button asChild size="sm" variant="outline"><Link href="/admin/questions/banks"><GitBranch className="size-4" />Phiên bản & Bản nháp</Link></Button>}</div>
       <div className={chapterVersionHref ? "grid items-end gap-4 md:grid-cols-2" : refined ? styles.filtersGrid : "grid items-end gap-4 md:grid-cols-2 xl:grid-cols-3"}>
-        <label className="flex flex-col gap-2 text-[15px] font-medium">Hạng GPLX<select aria-label="Hạng GPLX của ngân hàng" className={refined ? styles.select : "h-11 rounded-lg border bg-background px-3"} value={license} disabled={!catalog.isSuccess} onChange={(e) => { setLicense(e.target.value); reset(); }}><option value="">Chọn hạng GPLX</option>{catalog.data?.map((item) => <option key={item.code} value={item.code}>{item.code} — {item.title}</option>)}</select></label>
+        <label className="flex flex-col gap-2 text-[15px] font-medium">Hạng GPLX<select aria-label="Hạng GPLX của ngân hàng" className={refined ? styles.select : "h-11 rounded-lg border bg-background px-3"} value={license} disabled={!catalog.isSuccess} onChange={(e) => { setSelectedLicense(e.target.value); reset(); }}><option value="">Chọn hạng GPLX</option>{catalog.data?.map((item) => <option key={item.code} value={item.code}>{item.code} — {item.title}</option>)}</select></label>
         <label className="flex flex-col gap-2 text-[15px] font-medium">{refined ? "Phiên bản áp dụng" : "Phiên bản theo danh mục hạng"}{refined ? <span className={styles.readonlyVersion} aria-label="Phiên bản ngân hàng chuẩn">{bankVersion || "Chọn hạng trước"}</span> : <select aria-label="Phiên bản ngân hàng chuẩn" className="h-11 rounded-lg border bg-background px-3" value={bankVersion} disabled={!selected} onChange={() => { }}><option value={bankVersion}>{bankVersion || "Chọn hạng trước"}</option></select>}</label>
         {chapterVersionHref ? (
           <div className="flex w-full flex-wrap items-end gap-4 md:col-span-2">
