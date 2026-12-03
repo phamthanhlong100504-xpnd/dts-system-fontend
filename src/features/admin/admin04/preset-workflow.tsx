@@ -164,8 +164,15 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
  const write=(action:string)=>can(resource,action)&&Boolean(access&&!loading&&!error);
 
  const inactiveQuestions=useMemo(()=>value.questionItems.filter(q=>!q.active),[value.questionItems]);
- const hasAffected=item.hasMissingQuestions||inactiveQuestions.length>0;
+ const isArchived=item.status==='ARCHIVED';
+ const hasAffected=!isArchived&&(item.hasMissingQuestions||inactiveQuestions.length>0);
  const missingWithoutReplacement=inactiveQuestions.filter(q=>!replacementMap[q.questionId]);
+ const sortedVersions=useMemo(()=>[...(versions.data??[])].sort((a,b)=>a.versionNumber-b.versionNumber),[versions.data]);
+ const latestVersion=sortedVersions.length>0?sortedVersions[sortedVersions.length-1]:null;
+ const existingDraft=sortedVersions.find(v=>v.status==='DRAFT')??null;
+ const isLatestVersion=latestVersion?item.versionNumber>=latestVersion.versionNumber:item.versionNumber>=item.latestVersionNumber;
+ const latestTargetId=latestVersion?.id??item.latestVersionId;
+ const latestTargetNum=latestVersion?.versionNumber??item.latestVersionNumber;
 
  async function perform(label:string,fn:()=>Promise<unknown>,redirect=false){
   if(!access||busy)return;
@@ -236,9 +243,33 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
 
  return <div className="space-y-6">
   <section className="space-y-3 rounded-2xl border bg-card p-5">
-   <h2 className="text-lg font-semibold">Phiên bản và lịch sử</h2>
-   {versions.isPending?<p>Đang tải lịch sử phiên bản...</p>:versions.isError?<p role="alert" className="text-destructive">{errorText(versions.error)}</p>:!versions.data?.length?<p>Chưa có bản phát hành nào.</p>:<div className="flex flex-wrap gap-2">{versions.data.map(v=><Link key={v.id} href={`/admin/practice-exam-sets/${encodeURIComponent(v.id)}`} className={`rounded-lg border px-3 py-2 text-sm ${v.id===id?'border-primary bg-primary/10 font-semibold':''}`}>V{v.versionNumber} · {({DRAFT:'Bản nháp',PUBLISHED:'Đã công bố',ARCHIVED:'Đã lưu trữ'} as Record<string,string>)[v.status]??v.status}{v.active?' · Đang áp dụng':''}{v.hasMissingQuestions?' · Thiếu câu':''}</Link>)}</div>}
-   {write('create')&&['PUBLISHED','DRAFT','ARCHIVED'].includes(item.status)&&<Button variant="outline" disabled={Boolean(busy)} onClick={()=>{if(!window.confirm('Tạo bản nháp mới từ phiên bản này? Bản công bố hiện tại không bị thay đổi.'))return;void perform('Sao chép thành bản nháp mới',()=>clonePreset(who,id),true);}}>Sao chép thành bản nháp mới</Button>}
+   <div className="flex flex-wrap items-center justify-between gap-2">
+    <h2 className="text-lg font-semibold">Tất cả các phiên bản của đề thi ({sortedVersions.length || item.versionNumbers.length})</h2>
+    <span className="text-xs text-muted-foreground">Phiên bản đánh số tăng dần: 1, 2, 3... · Chỉ chỉnh sửa trên phiên bản mới nhất</span>
+   </div>
+   {versions.isPending?<p>Đang tải danh sách phiên bản...</p>:versions.isError?<p role="alert" className="text-destructive">{errorText(versions.error)}</p>:!sortedVersions.length?<p>Chưa có bản phát hành nào.</p>:<div className="flex flex-wrap gap-2">{sortedVersions.map(v=>{
+    const isLatest=latestVersion?v.versionNumber===latestVersion.versionNumber:false;
+    const statusText=({DRAFT:'Bản nháp',PUBLISHED:'Đã công bố',ARCHIVED:'Đã lưu trữ · Chỉ xem'} as Record<string,string>)[v.status]??v.status;
+    return <Link key={v.id} href={`/admin/practice-exam-sets/${encodeURIComponent(v.id)}`} className={`rounded-lg border px-3 py-2 text-sm ${v.id===id?'border-primary bg-primary/10 font-semibold':''}`}>Phiên bản {v.versionNumber} · {statusText}{v.active?' · Đang áp dụng':''}{isLatest?' · Mới nhất':''}{v.status!=='ARCHIVED'&&v.hasMissingQuestions?' · Cần cập nhật câu':''}</Link>;
+   })}</div>}
+   {isArchived?(
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 p-3.5 text-sm">
+     <span>
+      Phiên bản <strong>{item.versionNumber}</strong> đã lưu trữ (<strong>Chỉ xem</strong>). Mọi chỉnh sửa hoặc nâng cấp phải thực hiện trên phiên bản mới nhất.
+     </span>
+     {latestTargetId&&latestTargetId!==id&&(
+      <Button asChild size="sm" variant="default">
+       <Link href={`/admin/practice-exam-sets/${encodeURIComponent(latestTargetId)}`}>Mở phiên bản mới nhất (Phiên bản {latestTargetNum})</Link>
+      </Button>
+     )}
+    </div>
+   ):existingDraft&&existingDraft.id!==id?(
+    <Button asChild variant="outline">
+     <Link href={`/admin/practice-exam-sets/${encodeURIComponent(existingDraft.id)}`}>Mở bản nháp mới nhất (Phiên bản {existingDraft.versionNumber}) để chỉnh sửa</Link>
+    </Button>
+   ):write('create')&&item.status==='PUBLISHED'&&isLatestVersion?(
+    <Button variant="outline" disabled={Boolean(busy)} onClick={()=>{if(!window.confirm(`Tạo bản nháp mới (Phiên bản ${item.versionNumber + 1}) từ phiên bản mới nhất này? Bản đang áp dụng không bị thay đổi.`))return;void perform('Sao chép thành bản nháp mới',()=>clonePreset(who,id),true);}}>Sao chép thành bản nháp mới (tạo phiên bản {item.versionNumber + 1})</Button>
+   ):null}
   </section>
 
   {hasAffected && (
@@ -490,18 +521,18 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
        Bộ đề đã công bố/lưu trữ được giữ nguyên câu hỏi để bảo toàn lịch sử thi. Bấm <strong>Sao chép thành bản nháp mới</strong> ở trên để chỉnh sửa hoặc bốc ngẫu nhiên câu hỏi theo chương.
       </p>
      </div>
-     {write('create') && ['PUBLISHED', 'ARCHIVED'].includes(item.status) && (
+     {write('create') && item.status === 'PUBLISHED' && isLatestVersion && !(existingDraft && existingDraft.id !== id) && (
       <Button
        type="button"
        size="sm"
        variant="outline"
        disabled={Boolean(busy)}
        onClick={() => {
-        if (!window.confirm('Tạo bản nháp mới từ phiên bản này để chỉnh sửa câu hỏi?')) return;
+        if (!window.confirm(`Tạo bản nháp mới (Phiên bản ${item.versionNumber + 1}) từ phiên bản này để chỉnh sửa câu hỏi?`)) return;
         void perform('Sao chép thành bản nháp mới', () => clonePreset(who, id), true);
        }}
       >
-       Sao chép thành bản nháp để chỉnh câu hỏi
+       Sao chép thành bản nháp mới (Phiên bản {item.versionNumber + 1})
       </Button>
      )}
     </div>
