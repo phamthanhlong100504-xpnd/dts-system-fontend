@@ -45,7 +45,14 @@ export function OfficialBankBrowser({ view = "questions", onPick, excludedIds = 
   const eligible = useMemo(() => (bank.data?.questions ?? []).filter((q) => (!chapterId || q.chapterIds.includes(chapterId)) && (!critical || q.isCritical) && (!hasMedia || q.mediaFileIds.length > 0)), [bank.data, chapterId, critical, hasMedia]);
   const pageSize = 40, totalPages = Math.ceil(eligible.length / pageSize), currentPage = Math.min(page, Math.max(0, totalPages - 1));
   const metadata = eligible.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const details = useQuery({ queryKey: ["admin", "official-bank-page", access?.actorId, license, bankVersion, chapterId, critical, hasMedia, currentPage, metadata.map((q) => q.contentVersion)], queryFn: ({ signal }) => fetchOfficialBankDetails({ ...bank.data!, questions: metadata }, signal), enabled: !error && bank.isSuccess && metadata.length > 0, retry: false, staleTime: 0, gcTime: 0 });
+  const details = useQuery({
+    queryKey: ["admin", "official-bank-page", access?.actorId, license, bankVersion, chapterId, critical, hasMedia, currentPage, metadata.map((q) => `${q.id}:${q.contentVersion}`)],
+    queryFn: ({ signal }) => fetchOfficialBankDetails({ ...bank.data!, questions: metadata }, signal),
+    enabled: !error && bank.isSuccess && !bank.isFetching && metadata.length > 0,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
   const questions = (details.data?.questions ?? []).filter((q) => `${q.content} ${q.id}`.toLocaleLowerCase("vi-VN").includes(search.trim().toLocaleLowerCase("vi-VN")));
   const excluded = new Set(excludedIds);
   const reset = () => { setChapter(""); setPage(0); setSearch(""); setCritical(false); setHasMedia(false); };
@@ -95,10 +102,8 @@ export function OfficialBankBrowser({ view = "questions", onPick, excludedIds = 
       {
         onSuccess: async (created) => {
           setRevising(null);
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] }),
-            queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] }),
-          ]);
+          await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+          await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
           if (publishNow) {
             toast.success("Đã lưu trữ bản cũ, xuất bản bản mới và đồng bộ qua Kafka sang Practice!");
           } else {
@@ -189,7 +194,7 @@ export function OfficialBankBrowser({ view = "questions", onPick, excludedIds = 
     {bank.isError ? <AdminPageState state="error" error={bank.error} onRetry={() => void bank.refetch()} /> : bank.isLoading ? <AdminPageState state="loading" title="Đang đọc ngân hàng chuẩn" /> : bank.data && <div className={refined ? styles.browserBody : "grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]"}>
       <aside className={refined ? styles.chapterAside : "h-fit space-y-2 rounded-2xl border bg-card p-3"}><h4 className={refined ? styles.chapterTitle : "p-2 text-[16px] font-semibold"}>{view === "chapters" ? "Chương chuẩn" : "Lọc theo chương"}</h4><Button type="button" variant={!chapterId ? "secondary" : "ghost"} className="w-full justify-start" onClick={() => { setChapter(""); setPage(0); setSearch(""); }}>Tất cả chương</Button>{bank.data.chapters.map((c) => <Button key={c.id} type="button" variant={chapterId === c.id ? "secondary" : "ghost"} className="w-full justify-start" onClick={() => { setChapter(c.id); setPage(0); setSearch(""); }}><BookOpen className="size-4" />{c.title}</Button>)}</aside>
       <section className={refined ? styles.questionPanel : "min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm"}>
-        {details.isError ? <AdminPageState state="error" title={refined ? "Không tải được câu hỏi" : "Thông tin câu hỏi chưa đồng nhất"} error={details.error} onRetry={() => { void bank.refetch(); void details.refetch(); }} /> : metadata.length > 0 && details.isPending ? <AdminPageState state="loading" title="Đang tải trang câu hỏi" /> : questions.length === 0 ? <AdminPageState state="empty" title={search ? "Không có kết quả trong trang này" : "Chưa có câu theo bộ lọc"} /> : questions.map((q) => <article key={q.id} className={refined ? styles.questionArticle : "space-y-3 rounded-xl border p-4"}>
+        {details.isError ? <AdminPageState state="error" title={refined ? "Không tải được câu hỏi" : "Thông tin câu hỏi chưa đồng nhất"} error={details.error} onRetry={() => { void bank.refetch().then((res) => res.isSuccess ? details.refetch() : undefined); }} /> : metadata.length > 0 && (bank.isFetching || details.isPending) ? <AdminPageState state="loading" title="Đang tải trang câu hỏi" /> : questions.length === 0 ? <AdminPageState state="empty" title={search ? "Không có kết quả trong trang này" : "Chưa có câu theo bộ lọc"} /> : questions.map((q) => <article key={q.id} className={refined ? styles.questionArticle : "space-y-3 rounded-xl border p-4"}>
           <div className={refined ? styles.questionMeta : "flex flex-wrap items-center justify-between gap-2"}>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">{adminStatusLabel(q.status)}</Badge>

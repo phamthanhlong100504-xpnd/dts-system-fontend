@@ -481,6 +481,71 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
    </>
   )}
 
+  {!isDraft && (
+   <section className="space-y-4 rounded-2xl border bg-card p-5">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+     <div>
+      <h2 className="text-lg font-semibold">Danh sách câu hỏi trong bộ đề ({value.questionItems.length} câu)</h2>
+      <p className="text-sm text-muted-foreground">
+       Bộ đề đã công bố/lưu trữ được giữ nguyên câu hỏi để bảo toàn lịch sử thi. Bấm <strong>Sao chép thành bản nháp mới</strong> ở trên để chỉnh sửa hoặc bốc ngẫu nhiên câu hỏi theo chương.
+      </p>
+     </div>
+     {write('create') && ['PUBLISHED', 'ARCHIVED'].includes(item.status) && (
+      <Button
+       type="button"
+       size="sm"
+       variant="outline"
+       disabled={Boolean(busy)}
+       onClick={() => {
+        if (!window.confirm('Tạo bản nháp mới từ phiên bản này để chỉnh sửa câu hỏi?')) return;
+        void perform('Sao chép thành bản nháp mới', () => clonePreset(who, id), true);
+       }}
+      >
+       Sao chép thành bản nháp để chỉnh câu hỏi
+      </Button>
+     )}
+    </div>
+    {value.questionItems.length === 0 ? (
+     <p className="text-sm text-muted-foreground">Bộ đề chưa có câu hỏi nào.</p>
+    ) : (
+     <>
+      <div className="flex flex-wrap gap-2">
+       {Array.from(
+        value.questionItems.reduce((acc, q) => {
+         const label = q.chapterTitle?.trim() || (q.chapter > 0 ? `Chương ${q.chapter}` : 'Câu hỏi biên soạn');
+         acc.set(label, (acc.get(label) ?? 0) + 1);
+         return acc;
+        }, new Map<string, number>())
+       ).map(([label, count]) => (
+        <Badge key={label} variant="secondary" className="text-xs">
+         {label}: {count} câu
+        </Badge>
+       ))}
+      </div>
+      <div className="max-h-[32rem] space-y-2 overflow-y-auto pr-1">
+       {value.questionItems.map((q) => (
+        <div key={`${q.order}-${q.questionId}`} className="rounded-xl border p-3 text-sm">
+         <div className="flex flex-wrap items-center gap-2">
+          <strong>#{q.order} · Câu nguồn #{q.sourceQuestionId}</strong>
+          <Badge variant="outline" className="text-xs">
+           {q.chapterTitle || (q.chapter > 0 ? `Chương ${q.chapter}` : 'Biên soạn')}
+          </Badge>
+          {q.criticalForLicense && <Badge variant="destructive" className="text-xs">Điểm liệt</Badge>}
+          {!q.active && (
+           <Badge className="bg-amber-100 text-amber-900 text-xs">
+            {q.replacedByQuestionId ? 'Đã có phiên bản mới' : 'Đã lưu trữ / xóa'}
+           </Badge>
+          )}
+         </div>
+         <p className="mt-1.5 text-foreground">{q.questionText}</p>
+        </div>
+       ))}
+      </div>
+     </>
+    )}
+   </section>
+  )}
+
   {item.status==='PUBLISHED'&&!hasAffected&&(
    <section className="space-y-3 rounded-2xl border bg-card p-5">
     <h2 className="text-lg font-semibold">Lưu trữ bộ đề đang áp dụng</h2>
