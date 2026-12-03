@@ -15,7 +15,9 @@ function readChapter(value: unknown): ChapterItem {
   };
 }
 export async function fetchAdminChapters(): Promise<ChapterItem[]> {
-  const actor = theoryActor("chapters"); const rows = await readContentBuilderCollection<unknown>("/v1/chapters"); actor.assert();
+  const actor = theoryActor("chapters");
+  const rows = await readContentBuilderCollection<unknown>("/v1/chapters?excludeSimulation=true");
+  actor.assert();
   return rows.map(readChapter).filter((c) => !sourceMetadata(c.metadata));
 }
 export async function fetchAdminChapterDetail(id: string): Promise<ChapterDetail | null> {
@@ -34,19 +36,42 @@ export async function createChapterApi(payload: { title: string; status?: "DRAFT
 async function draft(id: string, action = "update") {
   const actor = theoryActor("chapters", action); const parent = await fetchAdminChapterDetail(id); actor.assert(); if (!parent) throw new Error("Không tìm thấy chương."); assertCustomDraft(parent); return { actor, parent };
 }
+async function customChapter(id: string, action = "update") {
+  const actor = theoryActor("chapters", action);
+  const parent = await fetchAdminChapterDetail(id);
+  actor.assert();
+  if (!parent) throw new Error("Không tìm thấy chương.");
+  if (sourceMetadata(parent.metadata)) throw new ApiError("Chương nguồn chuẩn không sửa ở khu vực biên soạn.", 409);
+  return { actor, parent };
+}
 export async function updateChapterApi(id: string, payload: { title: string; status: string; description?: string; expectedFingerprint?: string }) {
   const { actor, parent } = await draft(id);
   if (!payload.expectedFingerprint || contentFingerprint(parent) !== payload.expectedFingerprint) throw new ApiError("Chương đã thay đổi. Giữ nội dung đang nhập và mở lại trước khi lưu.", 409);
   if (!["DRAFT", "ARCHIVED"].includes(payload.status)) throw new ApiError("Không đổi trực tiếp trạng thái công bố hoặc khôi phục bản cũ.", 409);
   const result = readChapter(await contentBuilderApi.put<unknown>(`/v1/chapters/${id}`, { title: payload.title, status: payload.status, metadata: { ...parent.metadata, description: payload.description ?? "" } })); actor.assert(); if (result.id !== id || result.status !== payload.status || result.title !== payload.title || result.description !== (payload.description ?? "")) throw new Error("Chưa xác nhận đầy đủ nội dung chương được lưu."); return result;
 }
+export async function publishChapterApi(id: string): Promise<ChapterItem> {
+  if (!isUuid(id)) throw new Error("Mã chương không hợp lệ.");
+  const actor = theoryActor("chapters", "update");
+  const result = readChapter(await contentBuilderApi.post<unknown>(`/v1/chapters/${encodeURIComponent(id)}/publish`, {}));
+  actor.assert();
+  return result;
+}
+export async function archiveChapterApi(id: string): Promise<ChapterItem> {
+  if (!isUuid(id)) throw new Error("Mã chương không hợp lệ.");
+  const actor = theoryActor("chapters", "update");
+  const result = readChapter(await contentBuilderApi.post<unknown>(`/v1/chapters/${encodeURIComponent(id)}/archive`, {}));
+  actor.assert();
+  return result;
+}
 export async function deleteChapterApi(id: string) { const { actor } = await draft(id, "delete"); await contentBuilderApi.delete<void>(`/v1/chapters/${id}`); actor.assert(); }
 export async function addQuestionBlockApi(id: string, payload: { questionId: string; title: string; status?: string }) {
-  const { actor, parent } = await draft(id);
+  const { actor, parent } = await customChapter(id);
+  if (!["DRAFT", "PUBLISHED"].includes(parent.status)) throw new ApiError("Không thể thêm câu vào chương đã lưu trữ.", 409);
   if (parent.questionBlocks.some((b) => b.questionId === payload.questionId)) throw new ApiError("Câu hỏi đã có trong chương.", 409);
   const q = readContentQuestion(await contentBuilderApi.get<unknown>(`/v1/questions/${encodeURIComponent(payload.questionId)}?includeOptions=true`)); actor.assert();
-  if (q.id !== payload.questionId || q.status !== "PUBLISHED" || sourceMetadata(q.metadata)) throw new ApiError("Chỉ có thể thêm câu hỏi tự biên đã công bố vào chương này.", 409);
-  const result = await contentBuilderApi.post(`/v1/chapters/${id}/question-blocks`, { questionId: q.id, title: payload.title, status: "DRAFT" }); actor.assert(); return result;
+  if (q.id !== payload.questionId || q.status !== "PUBLISHED") throw new ApiError("Chỉ có thể thêm câu hỏi đã công bố vào chương này.", 409);
+  const result = await contentBuilderApi.post(`/v1/chapters/${id}/question-blocks`, { questionId: q.id, title: payload.title, status: parent.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT" }); actor.assert(); return result;
 }
 export async function deleteQuestionBlockApi(id: string, blockId: string) {
   const { actor, parent } = await draft(id);

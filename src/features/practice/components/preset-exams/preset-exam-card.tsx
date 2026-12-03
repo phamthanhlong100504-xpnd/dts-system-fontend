@@ -50,6 +50,9 @@ export function PresetExamCard({
     exam.userStatus ===
     "IN_PROGRESS";
 
+  const isUpdating = Boolean(exam.hasMissingQuestions);
+  const blockedForNewStart = isUpdating && !isInProgress;
+
   const isPassed =
     exam.userStatus ===
     "PASSED";
@@ -108,7 +111,7 @@ export function PresetExamCard({
       "
     >
       {/* Exam code */}
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span
           className="
             inline-flex
@@ -127,6 +130,11 @@ export function PresetExamCard({
         >
           ĐỀ {exam.code}
         </span>
+        {isUpdating && (
+          <span className="inline-flex min-h-7 items-center rounded-full bg-amber-100 px-2.5 text-[11.5px] font-semibold text-amber-800">
+            {exam.availabilityMessage || "Đang cập nhật"}
+          </span>
+        )}
       </div>
 
       {/* Title */}
@@ -269,7 +277,7 @@ export function PresetExamCard({
       {/* Action */}
       <Button
         type="button"
-        disabled={pending}
+        disabled={pending || blockedForNewStart}
         onClick={handleAction}
         className={cn(
           `
@@ -311,6 +319,10 @@ export function PresetExamCard({
             <Loader2 className="size-4 animate-spin" />
 
             Đang xử lý...
+          </>
+        ) : blockedForNewStart ? (
+          <>
+            Đang cập nhật câu hỏi
           </>
         ) : isInProgress ? (
           <>

@@ -51,6 +51,8 @@ export interface PresetExamSet {
   attemptCount: number;
 
   latestAttempt?: PresetExamLatestAttempt | null;
+  hasMissingQuestions?: boolean;
+  availabilityMessage?: string | null;
 }
 
 export interface PresetExamSetList {
