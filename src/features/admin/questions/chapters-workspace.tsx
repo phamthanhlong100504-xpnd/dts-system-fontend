@@ -12,9 +12,10 @@ import {
   ArrowDown,
   Search,
   Edit2,
+  CheckCircle2,
+  Archive,
 } from "lucide-react";
 import { toast } from "sonner";
-import { LifecycleButton } from "@/features/admin/workbench/components/lifecycle-button";
 import { adminQuestionTypeLabel } from "@/features/admin/foundation/admin-ui-labels";
 import { AdminCan } from "@/features/admin/foundation/admin-access-provider";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,8 @@ import {
   useCreateChapter,
   useDeleteChapter,
   useUpdateChapter,
+  usePublishChapter,
+  useArchiveChapter,
   useAdminChapterDetail,
   useAddQuestionBlock,
   useDeleteQuestionBlock,
@@ -86,6 +89,8 @@ export function ChaptersWorkspace() {
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   const activeChapter = chapters.find((c) => c.id === selectedChapterId) || chapters[0];
   const updateMutation = useUpdateChapter(activeChapter?.id || "");
+  const publishChapterMutation = usePublishChapter(activeChapter?.id || "");
+  const archiveChapterMutation = useArchiveChapter(activeChapter?.id || "");
   const [isCreating, setIsCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
@@ -112,9 +117,11 @@ export function ChaptersWorkspace() {
   const [isAddingQuestion, setIsAddingQuestion] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const editable = chapterDetail?.status === "DRAFT" && !detailError;
+  const editable = (chapterDetail?.status === "DRAFT" || chapterDetail?.status === "PUBLISHED") && !detailError;
   const busy =
     updateMutation.isPending ||
+    publishChapterMutation.isPending ||
+    archiveChapterMutation.isPending ||
     addQuestionMutation.isPending ||
     deleteQuestionMutation.isPending ||
     reorderQuestionsMutation.isPending;
@@ -394,7 +401,40 @@ export function ChaptersWorkspace() {
             </div>
             {activeChapter && (
               <div className={styles.chapterActions}>
-                <LifecycleButton key={activeChapter.id} subject={{ kind: "CHAPTER", id: activeChapter.id }} />
+                <AdminCan resource="chapters" action="update">
+                  {activeChapter.status !== "PUBLISHED" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => publishChapterMutation.mutate(undefined, {
+                        onSuccess: () => toast.success("Đã xuất bản chương & đồng bộ sang Practice qua Kafka!"),
+                        onError: (err) => toast.error(adminFailure(err, "Xuất bản chương thất bại.").message),
+                      })}
+                      className="gap-1.5 text-emerald-700"
+                    >
+                      {publishChapterMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                      Xuất bản chương
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        if (!window.confirm("Lưu trữ chương này? Chương sẽ ngừng sử dụng cho các bản đồng bộ mới.")) return;
+                        archiveChapterMutation.mutate(undefined, {
+                          onSuccess: () => toast.success("Đã lưu trữ chương & đồng bộ sang Practice."),
+                          onError: (err) => toast.error(adminFailure(err, "Lưu trữ chương thất bại.").message),
+                        });
+                      }}
+                      className="gap-1.5 text-amber-700"
+                    >
+                      {archiveChapterMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
+                      Lưu trữ chương
+                    </Button>
+                  )}
+                </AdminCan>
                 <AdminCan resource="chapters" action="update">
                   <Button size="sm" onClick={() => setIsAddingQuestion(true)} className="gap-2" disabled={!editable || busy}>
                     <Plus className="h-4 w-4" /> Thêm câu hỏi

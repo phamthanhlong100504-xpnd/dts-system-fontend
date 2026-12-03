@@ -17,7 +17,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter, useParams } from "next/navigation";
 import { toast } from "sonner";
-import { useUpdateQuestion } from "@/features/admin/use-admin-content";
+import {
+  usePublishQuestion,
+  useReviseQuestion,
+  useUpdateQuestion,
+} from "@/features/admin/use-admin-content";
 import { fetchEditableAdminQuestion } from "@/features/admin/admin-content-service";
 import { contentFingerprint, validateChoiceDraft } from "@/features/admin/theory/theory-contract";
 import { useAuthStore } from "@/stores/auth-store";
@@ -25,7 +29,6 @@ import { uploadFileToMediaService, MediaProcessingPendingError } from "@/feature
 import { validateMediaFile } from "@/features/media/media-upload-policy";
 import { AdminMediaPicker } from "@/features/admin/media/components/admin-media-picker";
 import { AdminMediaPending } from "@/features/admin/media/components/admin-media-pending";
-import {LifecyclePanel} from "@/features/admin/workbench/components/lifecycle-panel";
 import { QuestionDraftPreview } from "@/features/admin/theory/components/question-draft-preview";
 import { MediaImage } from "@/components/ui/media-image";
 
@@ -44,6 +47,8 @@ export default function EditQuestionPage() {
   const questionId = params.id as string;
 
   const updateMutation = useUpdateQuestion();
+  const publishMutation = usePublishQuestion();
+  const reviseMutation = useReviseQuestion();
   const actorId = useAuthStore((state) => state.user?.id);
 
   const [loadedQuestionId, setLoadedQuestionId] = useState<string | null>(null);
@@ -59,11 +64,10 @@ export default function EditQuestionPage() {
   const [pendingMediaId, setPendingMediaId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [createdBy, setCreatedBy] = useState<string | undefined>();
   const [expectedFingerprint, setExpectedFingerprint] = useState("");
   const [optionsEditable, setOptionsEditable] = useState(false);
   const [saveBlocked, setSaveBlocked] = useState(false);
-  const readOnlyQuestion = currentStatus !== "DRAFT" || !optionsEditable || createdBy !== actorId || !["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"].includes(questionType);
+  const readOnlyQuestion = currentStatus !== "DRAFT" || !optionsEditable || !["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"].includes(questionType);
   const [savedSignature, setSavedSignature] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [reload, setReload] = useState(0);
@@ -91,7 +95,7 @@ export default function EditQuestionPage() {
         };
         setQuestionTitle(loaded.questionTitle); setExplanation(loaded.explanation); setIsCritical(loaded.isCritical);
         setQuestionType(loaded.questionType); setCurrentStatus(q.status || ""); setMediaUrl(loaded.mediaUrl); setOptions(loaded.options);
-        setSavedSignature(JSON.stringify(loaded)); setLoadError(null); setExpectedFingerprint(contentFingerprint(q)); setCreatedBy(q.createdBy); setOptionsEditable(Boolean(q.options?.every(o => o.status === "DRAFT"))); setSaveBlocked(false);
+        setSavedSignature(JSON.stringify(loaded)); setLoadError(null); setExpectedFingerprint(contentFingerprint(q)); setOptionsEditable(Boolean(q.options?.every(o => o.status === "DRAFT"))); setSaveBlocked(false);
       })
       .catch((error: unknown) => { if (active) setLoadError(error); })
       .finally(() => {
@@ -140,36 +144,50 @@ export default function EditQuestionPage() {
     setOptions(previous => previous.map(option => ({ ...option, isCorrect: questionType === "MULTIPLE_CHOICE" ? (option.id === id ? !option.isCorrect : option.isCorrect) : option.id === id })));
   };
 
-  const handleSave = (status: "DRAFT" | "PUBLISHED" | "ARCHIVED") => {
-    if (saveBlocked || updateMutation.isPending) return;
-    if (status === "PUBLISHED") { toast.info("Công bố đang chờ quy trình phê duyệt/phát hành chính thức."); return; }
-    if (status === "DRAFT") {
+  const handleSave = async (status: "DRAFT" | "PUBLISHED" | "ARCHIVED") => {
+    if (saveBlocked || updateMutation.isPending || publishMutation.isPending) return;
+    if (status === "DRAFT" || status === "PUBLISHED") {
       if (readOnlyQuestion) { toast.error("Nội dung này chỉ được xem."); return; }
       const invalid = validateChoiceDraft(questionType, questionTitle, options.map(option => ({ content: option.text, isCorrect: option.isCorrect })));
       if (invalid) { toast.error(invalid); return; }
     }
-    updateMutation.mutate(
-      {
+    try {
+      await updateMutation.mutateAsync({
         id: questionId,
         expectedFingerprint,
         content: questionTitle,
         type: questionType,
-        status,
+        status: status === "ARCHIVED" ? "ARCHIVED" : "DRAFT",
         isCritical,
         explanation,
         mediaUrl: mediaUrl || undefined,
         options: options.map((o, idx) => ({ id: o.id, content: o.text, isCorrect: o.isCorrect, sortOrder: idx })),
-      },
+      });
+      if (status === "PUBLISHED") {
+        await publishMutation.mutateAsync(questionId);
+        toast.success("Đã xuất bản câu hỏi & đồng bộ sang Practice qua Kafka!");
+      } else {
+        toast.success("Đã cập nhật câu hỏi thành công!");
+      }
+      setSavedSignature(signature);
+      router.push("/admin/questions?tab=others");
+    } catch (error) {
+      const httpStatus = error && typeof error === "object" && "status" in error ? error.status : undefined;
+      if (httpStatus === 409 || (error && typeof error === "object" && "errorCode" in error && error.errorCode === "PARTIAL_QUESTION_SAVE")) setSaveBlocked(true);
+      toast.error(adminFailure(error, "Cập nhật thất bại. Vui lòng thử lại.").message);
+    }
+  };
+
+  const handleReviseCurrent = () => {
+    reviseMutation.mutate(
+      { id: questionId, payload: { publishImmediately: false } },
       {
-        onSuccess: () => {
-          setSavedSignature(signature);
-          toast.success("Đã cập nhật câu hỏi thành công!");
-          router.push("/admin/questions");
+        onSuccess: (created) => {
+          toast.success("Đã lưu trữ bản cũ và tạo bản nháp mới.");
+          router.push(`/admin/questions/edit/${created.id}`);
         },
-        onError: (error) => {
-          const httpStatus = error && typeof error === "object" && "status" in error ? error.status : undefined;
-          if (httpStatus === 409 || (error && typeof error === "object" && "errorCode" in error && error.errorCode === "PARTIAL_QUESTION_SAVE")) setSaveBlocked(true);
-          toast.error(adminFailure(error, "Cập nhật thất bại. Vui lòng thử lại.").message);
+        onError: (err) => {
+          toast.error(adminFailure(err, "Tạo phiên bản mới thất bại.").message);
         },
       }
     );
@@ -372,36 +390,46 @@ export default function EditQuestionPage() {
             <>
               <Button
                 variant="outline"
-                onClick={() => handleSave("DRAFT")}
-                disabled={updateMutation.isPending || saveBlocked}
+                onClick={() => void handleSave("DRAFT")}
+                disabled={updateMutation.isPending || publishMutation.isPending || saveBlocked}
                 className="gap-2"
               >
                 {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 Lưu nháp
               </Button>
               <Button
-                title="Chờ quy trình phê duyệt/phát hành"
-                disabled
+                onClick={() => void handleSave("PUBLISHED")}
+                disabled={updateMutation.isPending || publishMutation.isPending || saveBlocked}
                 className="gap-2"
               >
-                {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-                Chờ công bố
+                {publishMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                Xuất bản &amp; Đồng bộ Kafka
               </Button>
             </>
           ) : currentStatus === "PUBLISHED" ? (
-            <Button
-              onClick={() => handleSave("ARCHIVED")}
-              disabled={updateMutation.isPending || saveBlocked}
-              variant="destructive"
-              className="gap-2 bg-amber-600 hover:bg-amber-700 text-white"
-            >
-              {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
-              Lưu trữ (Archive)
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={handleReviseCurrent}
+                disabled={reviseMutation.isPending}
+                variant="outline"
+                className="gap-2"
+              >
+                {reviseMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Sửa thành phiên bản mới
+              </Button>
+              <Button
+                onClick={() => void handleSave("ARCHIVED")}
+                disabled={updateMutation.isPending || saveBlocked}
+                variant="destructive"
+                className="gap-2 bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
+                Lưu trữ (Archive)
+              </Button>
+            </div>
           ) : null}
         </div>
         <QuestionDraftPreview content={questionTitle} options={options} explanation={explanation} mediaId={mediaUrl} />
-        <LifecyclePanel key={questionId} subject={{kind:"QUESTION",id:questionId}}/>
       </fieldset>
     </div>
   );

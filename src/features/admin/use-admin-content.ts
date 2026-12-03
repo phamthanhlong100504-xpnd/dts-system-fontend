@@ -7,16 +7,23 @@ import {
   createQuestionApi,
   updateQuestionApi,
   deleteQuestionApi,
+  reviseQuestionApi,
+  publishQuestionApi,
+  archiveQuestionApi,
+  triggerKafkaBackfillApi,
   fetchAdminQuestions,
   fetchAdminQuestionDetail,
   CreateQuestionPayload,
   UpdateQuestionPayload,
+  type ReviseQuestionPayload,
 } from "./admin-content-service";
 import {
   fetchAdminChapters,
   createChapterApi,
   deleteChapterApi,
   updateChapterApi,
+  publishChapterApi,
+  archiveChapterApi,
   fetchAdminChapterDetail,
   addQuestionBlockApi,
   deleteQuestionBlockApi,
@@ -102,6 +109,51 @@ export function useDeleteQuestion() {
   });
 }
 
+export function usePublishQuestion() {
+  const queryClient = useQueryClient();
+  return useAdminMutation("questions", "update", {
+    mutationFn: (id: string) => publishQuestionApi(id),
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "question", id] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+    },
+  });
+}
+
+export function useArchiveQuestion() {
+  const queryClient = useQueryClient();
+  return useAdminMutation("questions", "update", {
+    mutationFn: (id: string) => archiveQuestionApi(id),
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "question", id] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+    },
+  });
+}
+
+export function useReviseQuestion() {
+  const queryClient = useQueryClient();
+  return useAdminMutation("questions", "update", {
+    mutationFn: ({ id, payload }: { id: string; payload?: ReviseQuestionPayload }) =>
+      reviseQuestionApi(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+    },
+  });
+}
+
+export function useKafkaBackfill() {
+  return useAdminMutation("questions", "update", {
+    mutationFn: () => triggerKafkaBackfillApi(),
+  });
+}
+
 /* ==================== CHAPTERS ==================== */
 export function useAdminChapters() {
   const actorId = useAuthStore(state => state.user?.id);
@@ -142,6 +194,28 @@ export function useDeleteChapter() {
     mutationFn: (id: string) => deleteChapterApi(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "chapters"] });
+    },
+  });
+}
+
+export function usePublishChapter(id: string) {
+  const queryClient = useQueryClient();
+  return useAdminMutation("chapters", "update", {
+    mutationFn: () => publishChapterApi(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "chapters"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "chapter-detail", id] });
+    },
+  });
+}
+
+export function useArchiveChapter(id: string) {
+  const queryClient = useQueryClient();
+  return useAdminMutation("chapters", "update", {
+    mutationFn: () => archiveChapterApi(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "chapters"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "chapter-detail", id] });
     },
   });
 }

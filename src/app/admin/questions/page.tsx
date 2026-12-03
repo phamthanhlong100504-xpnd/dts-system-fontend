@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { Plus, Search, Pencil, Trash2, Loader2, Eye } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Plus, Search, Pencil, Trash2, Loader2, Eye, CheckCircle2, GitBranch, Archive, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,16 @@ import { ChaptersWorkspace } from "@/features/admin/questions/chapters-workspace
 import { AdminCan, useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { AdminPageHeader } from "@/features/admin/foundation/components/admin-page-header";
 import { adminQuestionTypeLabel } from "@/features/admin/foundation/admin-ui-labels";
-import { useAdminQuestionDetail, useAdminQuestions, useDeleteQuestion } from "@/features/admin/use-admin-content";
+import { adminFailure } from "@/features/admin/foundation/admin-errors";
+import {
+  useAdminQuestionDetail,
+  useAdminQuestions,
+  useArchiveQuestion,
+  useDeleteQuestion,
+  useKafkaBackfill,
+  usePublishQuestion,
+  useReviseQuestion,
+} from "@/features/admin/use-admin-content";
 import styles from "@/features/admin/questions/admin-questions.module.css";
 
 const statusLabel: Record<string, string> = {
@@ -46,6 +55,7 @@ export default function AdminQuestionsPage() {
 }
 
 function AdminQuestionsPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { can } = useAdminAccess();
   const canReadChapters = can("chapters", "read");
@@ -61,11 +71,16 @@ function AdminQuestionsPageContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
 
   const { data: questions = [], isLoading, isError: questionsError } = useAdminQuestions();
   const { data: viewingQuestionDetail, isLoading: isLoadingDetail } = useAdminQuestionDetail(viewingId);
   const deleteMutation = useDeleteQuestion();
+  const publishMutation = usePublishQuestion();
+  const archiveMutation = useArchiveQuestion();
+  const reviseMutation = useReviseQuestion();
+  const backfillMutation = useKafkaBackfill();
 
   const filteredQuestions = questions.filter((q) => {
     if (activeTab === "PUBLISHED" && q.status !== "PUBLISHED") return false;
@@ -109,20 +124,83 @@ function AdminQuestionsPageContent() {
     });
   };
 
+  const handlePublish = (rawId: string) => {
+    setBusyId(rawId);
+    publishMutation.mutate(rawId, {
+      onSuccess: () => {
+        toast.success("Đã xuất bản câu hỏi & đồng bộ qua Kafka sang Practice!");
+        setBusyId(null);
+      },
+      onError: (err) => {
+        toast.error(adminFailure(err, "Xuất bản câu hỏi thất bại.").message);
+        setBusyId(null);
+      },
+    });
+  };
+
+  const handleArchive = (rawId: string) => {
+    if (!window.confirm("Lưu trữ câu hỏi này? Các bộ đề đang chứa câu hỏi này bên Practice sẽ nhận cảnh báo thay thế.")) return;
+    setBusyId(rawId);
+    archiveMutation.mutate(rawId, {
+      onSuccess: () => {
+        toast.success("Đã lưu trữ câu hỏi & thông báo sang Practice qua Kafka.");
+        setBusyId(null);
+      },
+      onError: (err) => {
+        toast.error(adminFailure(err, "Lưu trữ câu hỏi thất bại.").message);
+        setBusyId(null);
+      },
+    });
+  };
+
+  const handleRevise = (rawId: string) => {
+    setBusyId(rawId);
+    reviseMutation.mutate(
+      { id: rawId, payload: { publishImmediately: false } },
+      {
+        onSuccess: (created) => {
+          toast.success("Đã lưu trữ bản cũ và tạo bản nháp mới.");
+          setBusyId(null);
+          router.push(`/admin/questions/edit/${created.id}`);
+        },
+        onError: (err) => {
+          toast.error(adminFailure(err, "Tạo phiên bản mới thất bại.").message);
+          setBusyId(null);
+        },
+      }
+    );
+  };
+
   return (
     <div className={styles.page}>
       <AdminPageHeader
         title="Ngân hàng câu hỏi"
         description="Tra cứu ngân hàng chuẩn theo hạng GPLX, quản lý câu hỏi biên soạn và cấu trúc chương học."
         actions={(
-          <AdminCan resource="questions" action="create">
-            <Button asChild className="gap-2">
-              <Link href="/admin/questions/create">
-                <Plus className="h-4 w-4" />
-                Tạo câu hỏi mới
-              </Link>
-            </Button>
-          </AdminCan>
+          <div className="flex flex-wrap items-center gap-2">
+            <AdminCan resource="questions" action="update">
+              <Button
+                variant="outline"
+                onClick={() => backfillMutation.mutate(undefined, {
+                  onSuccess: (r) => toast.success(`Đã đẩy ${r.chaptersSent} chương & ${r.questionsSent} câu hỏi qua Kafka.`),
+                  onError: (err) => toast.error(adminFailure(err, "Đồng bộ Kafka thất bại.").message),
+                })}
+                disabled={backfillMutation.isPending}
+                className="gap-2"
+              >
+                {backfillMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                Đồng bộ Kafka
+              </Button>
+            </AdminCan>
+            <AdminCan resource="questions" action="create">
+              <Button asChild className="gap-2">
+                <Link href="/admin/questions/create">
+                  <Plus className="h-4 w-4" />
+                  Tạo câu hỏi mới
+                </Link>
+              </Button>
+            </AdminCan>
+          </div>
         )}
       />
 
@@ -220,6 +298,42 @@ function AdminQuestionsPageContent() {
                               <Eye className="h-4 w-4" />
                             </Button>
                             <AdminCan resource="questions" action="update">
+                              {q.rawId && q.status !== "PUBLISHED" && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-emerald-700 hover:bg-emerald-50"
+                                  title="Xuất bản & Đồng bộ sang Practice qua Kafka"
+                                  disabled={busyId === q.rawId}
+                                  onClick={() => handlePublish(q.rawId)}
+                                >
+                                  {busyId === q.rawId ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                                </Button>
+                              )}
+                              {q.rawId && q.status === "PUBLISHED" && (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-primary hover:bg-primary/10"
+                                    title="Sửa thành phiên bản mới (Lưu trữ bản cũ)"
+                                    disabled={busyId === q.rawId}
+                                    onClick={() => handleRevise(q.rawId)}
+                                  >
+                                    {busyId === q.rawId ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitBranch className="h-4 w-4" />}
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-amber-700 hover:bg-amber-50"
+                                    title="Lưu trữ (Archive)"
+                                    disabled={busyId === q.rawId}
+                                    onClick={() => handleArchive(q.rawId)}
+                                  >
+                                    <Archive className="h-4 w-4" />
+                                  </Button>
+                                </>
+                              )}
                               {q.rawId && (
                                 <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
                                   <Link href={`/admin/questions/edit/${q.rawId}`} title="Chỉnh sửa" aria-label="Chỉnh sửa câu hỏi">

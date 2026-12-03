@@ -52,7 +52,10 @@ export async function fetchEditableAdminQuestion(id: string, signal?: AbortSigna
   if (!isUuid(id)) throw new Error("Mã câu hỏi không hợp lệ.");
   const actor = theoryActor("questions");
   const q = readContentQuestion(await contentBuilderApi.get<unknown>(`/v1/questions/${id}?includeOptions=true`, { signal })); actor.assert();
-  if (q.id !== id || sourceMetadata(q.metadata)) throw new ApiError("Ngân hàng chuẩn phải được xem tại khu vực ngân hàng, không dùng biểu mẫu câu hỏi tự biên.", 409);
+  const isRevisedDraft = Boolean(q.metadata && typeof q.metadata.previousQuestionId === "string");
+  if (q.id !== id || (sourceMetadata(q.metadata) && !isRevisedDraft)) {
+    throw new ApiError("Ngân hàng chuẩn phải được xem tại khu vực ngân hàng, không dùng biểu mẫu câu hỏi tự biên.", 409);
+  }
   if (!q.options) throw new Error("Hệ thống chưa trả danh sách đáp án.");
   return q;
 }
@@ -93,12 +96,13 @@ export async function updateQuestionApi(payload: UpdateQuestionPayload) {
   if (!payload.expectedFingerprint || contentFingerprint(current) !== payload.expectedFingerprint) throw new ApiError("Bản trên hệ thống đã khác nội dung được mở. Giữ nội dung đang nhập và kiểm tra lại.", 409);
   if (payload.status === "ARCHIVED") {
     if (current.status !== "PUBLISHED") throw new ApiError("Chỉ lưu trữ câu đã công bố qua thao tác này.", 409);
-    const result = readContentQuestion(await contentBuilderApi.put<unknown>(`/v1/questions/${current.id}`, { type: current.type, content: current.content, status: "ARCHIVED", metadata: current.metadata, explanations: current.explanations, mediaFileIds: current.mediaFileIds, attachments: current.attachments, references: current.references })); actor.assert();
+    const result = readContentQuestion(await contentBuilderApi.post<unknown>(`/v1/questions/${current.id}/archive`, {})); actor.assert();
     if (result.status !== "ARCHIVED") throw new Error("Chưa xác nhận trạng thái lưu trữ.");
     return result;
   }
-  validate(payload); assertCustomDraft(current);
-  if (current.createdBy !== actor.id) throw new ApiError("Chỉ người tạo câu hỏi được chỉnh sửa đáp án.", 403);
+  validate(payload);
+  if (current.status !== "DRAFT") throw new ApiError("Chỉ được chỉnh nội dung trong bản nháp.", 409);
+  if (current.createdBy !== actor.id && !current.metadata?.previousQuestionId) throw new ApiError("Chỉ người tạo câu hỏi được chỉnh sửa đáp án.", 403);
   if (current.options?.some(o => o.status !== "DRAFT")) throw new ApiError("Đáp án đã công bố không được sửa tại chỗ.", 409);
   const mediaFileIds = [...(payload.mediaUrl ? [payload.mediaUrl] : []), ...(current.mediaFileIds ?? []).slice(1)].filter((id, i, all) => all.indexOf(id) === i);
   const desired = payload.options ?? [];
@@ -131,4 +135,67 @@ export async function deleteQuestionApi(id: string) {
   const actor = theoryActor("questions", "delete");
   const q = await fetchEditableAdminQuestion(id); actor.assert(); assertCustomDraft(q);
   await contentBuilderApi.delete<void>(`/v1/questions/${q.id}`); actor.assert();
+}
+
+export interface ReviseQuestionPayload {
+  type?: string;
+  content?: string;
+  explanation?: string;
+  mediaFileIds?: string[];
+  metadata?: Record<string, unknown>;
+  options?: { content: string; isCorrect: boolean; sortOrder: number }[];
+  publishImmediately?: boolean;
+}
+
+export async function reviseQuestionApi(id: string, payload?: ReviseQuestionPayload) {
+  if (!isUuid(id)) throw new Error("Mã câu hỏi không hợp lệ.");
+  const actor = theoryActor("questions", "update");
+  const data = await contentBuilderApi.post<unknown>(`/v1/questions/${encodeURIComponent(id)}/revise`, {
+    ...(payload?.type ? { type: payload.type } : {}),
+    ...(payload?.content !== undefined ? { content: payload.content } : {}),
+    ...(payload?.explanation !== undefined ? { explanations: payload.explanation ? { text: payload.explanation } : {} } : {}),
+    ...(payload?.mediaFileIds !== undefined ? { mediaFileIds: payload.mediaFileIds } : {}),
+    ...(payload?.metadata !== undefined ? { metadata: payload.metadata } : {}),
+    ...(payload?.options !== undefined ? { options: payload.options } : {}),
+    publishImmediately: Boolean(payload?.publishImmediately),
+  });
+  actor.assert();
+  return readContentQuestion(data);
+}
+
+export async function publishQuestionApi(id: string) {
+  if (!isUuid(id)) throw new Error("Mã câu hỏi không hợp lệ.");
+  const actor = theoryActor("questions", "update");
+  const data = await contentBuilderApi.post<unknown>(`/v1/questions/${encodeURIComponent(id)}/publish`, {});
+  actor.assert();
+  return readContentQuestion(data);
+}
+
+export async function archiveQuestionApi(id: string) {
+  if (!isUuid(id)) throw new Error("Mã câu hỏi không hợp lệ.");
+  const actor = theoryActor("questions", "update");
+  const data = await contentBuilderApi.post<unknown>(`/v1/questions/${encodeURIComponent(id)}/archive`, {});
+  actor.assert();
+  return readContentQuestion(data);
+}
+
+export async function fetchQuestionVersionsApi(id: string): Promise<ContentQuestionRecord[]> {
+  if (!isUuid(id)) throw new Error("Mã câu hỏi không hợp lệ.");
+  const actor = theoryActor("questions", "read");
+  const rows = await contentBuilderApi.get<unknown>(`/v1/questions/${encodeURIComponent(id)}/versions`);
+  actor.assert();
+  if (!Array.isArray(rows)) throw new Error("Danh sách phiên bản câu hỏi không hợp lệ.");
+  return rows.map(readContentQuestion);
+}
+
+export async function triggerKafkaBackfillApi() {
+  const actor = theoryActor("questions", "update");
+  const data = record(await contentBuilderApi.post<unknown>("/v1/questions/kafka-backfill", {}));
+  actor.assert();
+  return {
+    topic: typeof data.topic === "string" ? data.topic : "dts.content-builder.theory-sync.v1",
+    chaptersSent: Number(data.chaptersSent ?? 0),
+    questionsSent: Number(data.questionsSent ?? 0),
+    skippedInvalidQuestions: Number(data.skippedInvalidQuestions ?? 0),
+  };
 }
