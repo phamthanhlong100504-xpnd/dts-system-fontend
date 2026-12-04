@@ -541,6 +541,12 @@
   padding: 10px 16px;
 }
 
+.bankQuestionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .bankQuestionRow p,
 .bankQuestionDetail {
   overflow-wrap: anywhere;
@@ -579,6 +585,10 @@
 }
 
 @container admin-theory (max-width: 640px) {
+  .bankQuestionRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .bankFilters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -589,8 +599,7 @@
 }
 
 @container admin-theory (max-width: 430px) {
-  .bankFilters,
-  .bankQuestionRow {
+  .bankFilters {
     grid-template-columns: minmax(0, 1fr);
   }
 
