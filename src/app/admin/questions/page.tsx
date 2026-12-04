@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Search, Pencil, Trash2, Loader2, Eye, CheckCircle2, GitBranch, Archive, RefreshCw } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Eye, CheckCircle2, GitBranch, Archive, RefreshCw, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OfficialBankBrowser } from "@/features/admin/components/official-bank-browser";
+import { CsvQuestionImportDialog } from "@/features/admin/components/csv-question-import-dialog";
 import { ChaptersWorkspace } from "@/features/admin/questions/chapters-workspace";
 import { AdminCan, useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { AdminPageHeader } from "@/features/admin/foundation/components/admin-page-header";
@@ -73,6 +74,7 @@ function AdminQuestionsPageContent() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [csvCustomOpen, setCsvCustomOpen] = useState(false);
 
   const { data: questions = [], isLoading, isError: questionsError } = useAdminQuestions();
   const { data: viewingQuestionDetail, isLoading: isLoadingDetail } = useAdminQuestionDetail(viewingId);
@@ -128,7 +130,7 @@ function AdminQuestionsPageContent() {
     setBusyId(rawId);
     publishMutation.mutate(rawId, {
       onSuccess: () => {
-        toast.success("Đã xuất bản câu hỏi & đồng bộ qua Kafka sang Practice!");
+        toast.success("Đã xuất bản câu hỏi & đồng bộ dữ liệu sang Practice!");
         setBusyId(null);
       },
       onError: (err) => {
@@ -143,7 +145,7 @@ function AdminQuestionsPageContent() {
     setBusyId(rawId);
     archiveMutation.mutate(rawId, {
       onSuccess: () => {
-        toast.success("Đã lưu trữ câu hỏi & thông báo sang Practice qua Kafka.");
+        toast.success("Đã lưu trữ câu hỏi & đồng bộ dữ liệu sang Practice.");
         setBusyId(null);
       },
       onError: (err) => {
@@ -182,14 +184,20 @@ function AdminQuestionsPageContent() {
               <Button
                 variant="outline"
                 onClick={() => backfillMutation.mutate(undefined, {
-                  onSuccess: (r) => toast.success(`Đã đẩy ${r.chaptersSent} chương & ${r.questionsSent} câu hỏi qua Kafka.`),
-                  onError: (err) => toast.error(adminFailure(err, "Đồng bộ Kafka thất bại.").message),
+                  onSuccess: (r) => toast.success(`Đã đồng bộ ${r.chaptersSent} chương & ${r.questionsSent} câu hỏi sang Practice.`),
+                  onError: (err) => toast.error(adminFailure(err, "Đồng bộ dữ liệu thất bại.").message),
                 })}
                 disabled={backfillMutation.isPending}
                 className="gap-2"
               >
                 {backfillMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                Đồng bộ Kafka
+                Đồng bộ dữ liệu
+              </Button>
+            </AdminCan>
+            <AdminCan resource="questions" action="create">
+              <Button variant="outline" onClick={() => setCsvCustomOpen(true)} className="gap-2">
+                <FileSpreadsheet className="h-4 w-4" />
+                Nhập CSV (Tự biên soạn)
               </Button>
             </AdminCan>
             <AdminCan resource="questions" action="create">
@@ -252,7 +260,6 @@ function AdminQuestionsPageContent() {
                     <th className="w-28">Mã câu</th>
                     <th>Nội dung câu hỏi</th>
                     <th className="w-36">Loại câu</th>
-                    <th className="w-44">Chương trình</th>
                     <th className="w-32">Trạng thái</th>
                     <th className="w-28 text-right">Thao tác</th>
                   </tr>
@@ -260,7 +267,7 @@ function AdminQuestionsPageContent() {
                 <tbody>
                   {questionsError ? (
                     <tr>
-                      <td colSpan={6} className={styles.emptyState}>Không tải được danh sách câu hỏi. Vui lòng kiểm tra quyền truy cập hoặc thử lại.</td>
+                      <td colSpan={5} className={styles.emptyState}>Không tải được danh sách câu hỏi. Vui lòng kiểm tra quyền truy cập hoặc thử lại.</td>
                     </tr>
                   ) : isLoading ? (
                     Array.from({ length: 5 }).map((_, i) => (
@@ -268,14 +275,13 @@ function AdminQuestionsPageContent() {
                         <td><Skeleton className="h-4 w-20" /></td>
                         <td><Skeleton className="h-4 w-full max-w-xs" /></td>
                         <td><Skeleton className="h-4 w-24" /></td>
-                        <td><Skeleton className="h-4 w-32" /></td>
                         <td><Skeleton className="h-5 w-20 rounded-full" /></td>
                         <td><Skeleton className="ml-auto h-8 w-16" /></td>
                       </tr>
                     ))
                   ) : filteredQuestions.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className={styles.emptyState}>
+                      <td colSpan={5} className={styles.emptyState}>
                         {searchQuery ? "Không tìm thấy câu hỏi phù hợp." : "Chưa có câu hỏi biên soạn trong hệ thống."}
                       </td>
                     </tr>
@@ -290,7 +296,6 @@ function AdminQuestionsPageContent() {
                           </div>
                         </td>
                         <td className="text-muted-foreground">{adminQuestionTypeLabel(q.type)}</td>
-                        <td className="text-muted-foreground">{q.program || "Chưa phân loại"}</td>
                         <td><StatusBadge status={q.status} /></td>
                         <td className="text-right">
                           <div className="flex items-center justify-end gap-1">
@@ -303,7 +308,7 @@ function AdminQuestionsPageContent() {
                                   variant="ghost"
                                   size="icon"
                                   className="h-8 w-8 text-emerald-700 hover:bg-emerald-50"
-                                  title="Xuất bản & Đồng bộ sang Practice qua Kafka"
+                                  title="Xuất bản & Đồng bộ dữ liệu sang Practice"
                                   disabled={busyId === q.rawId}
                                   onClick={() => handlePublish(q.rawId)}
                                 >
@@ -384,7 +389,7 @@ function AdminQuestionsPageContent() {
       </Tabs>
 
       <Dialog open={!!viewingId} onOpenChange={(open) => !open && setViewingId(null)}>
-        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-xl">Chi tiết câu hỏi</DialogTitle>
             <DialogDescription className="sr-only">Chi tiết câu hỏi</DialogDescription>
@@ -441,8 +446,8 @@ function AdminQuestionsPageContent() {
                       <StatusBadge status={viewingQuestionDetail.status} />
                     </div>
                     <div>
-                      <p className={styles.dialogLabel}>Chương trình</p>
-                      <p className={styles.dialogValue}>{viewingQuestionDetail.program || "Chưa phân loại"}</p>
+                      <p className={styles.dialogLabel}>Loại câu hỏi</p>
+                      <p className={styles.dialogValue}>{adminQuestionTypeLabel(viewingQuestionDetail.type)}</p>
                     </div>
                   </div>
                 </div>
@@ -453,6 +458,12 @@ function AdminQuestionsPageContent() {
           )}
         </DialogContent>
       </Dialog>
+
+      <CsvQuestionImportDialog
+        mode="CUSTOM"
+        open={csvCustomOpen}
+        onOpenChange={setCsvCustomOpen}
+      />
     </div>
   );
 }

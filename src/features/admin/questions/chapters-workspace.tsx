@@ -408,7 +408,7 @@ export function ChaptersWorkspace() {
                       variant="outline"
                       disabled={busy}
                       onClick={() => publishChapterMutation.mutate(undefined, {
-                        onSuccess: () => toast.success("Đã xuất bản chương & đồng bộ sang Practice qua Kafka!"),
+                        onSuccess: () => toast.success("Đã xuất bản chương & đồng bộ dữ liệu sang Practice!"),
                         onError: (err) => toast.error(adminFailure(err, "Xuất bản chương thất bại.").message),
                       })}
                       className="gap-1.5 text-emerald-700"
@@ -553,16 +553,20 @@ export function ChaptersWorkspace() {
       </div>
 
       <Dialog open={isAddingQuestion} onOpenChange={setIsAddingQuestion}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Chọn câu hỏi từ ngân hàng</DialogTitle>
             <DialogDescription>Chọn câu hỏi bạn muốn thêm vào chương {activeChapter?.title}.</DialogDescription>
           </DialogHeader>
 
           <Tabs defaultValue="custom" className="mt-2">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="custom">Ngân hàng Tùy chỉnh</TabsTrigger>
-              <TabsTrigger value="official">Ngân hàng chuẩn theo hạng</TabsTrigger>
+            <TabsList className="grid h-auto !w-full grid-cols-2">
+              <TabsTrigger value="custom" className="whitespace-normal py-2 text-center">
+                Ngân hàng Tùy chỉnh
+              </TabsTrigger>
+              <TabsTrigger value="official" className="whitespace-normal py-2 text-center">
+                Ngân hàng chuẩn theo hạng
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="custom" className="space-y-4 pt-4">
@@ -639,7 +643,7 @@ function OfficialQuestionsSelector({
   return (
     <OfficialBankBrowser
       view="questions"
-      questionsView
+      compact
       showVersionLink={false}
       isPicking={isPending}
       excludedIds={(chapterDetail?.questionBlocks ?? []).map((block) => block.questionId ?? "").filter(Boolean)}

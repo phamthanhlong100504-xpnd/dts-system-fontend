@@ -1,2 +1,5 @@
-import { TheoryBanksHub } from '@/features/admin/workbench/components/theory-banks-hub';
-export default function Page() { return <TheoryBanksHub/>; }
+import { redirect } from "next/navigation";
+
+export default function AdminQuestionsBanksRedirectPage() {
+  redirect("/admin/questions");
+}

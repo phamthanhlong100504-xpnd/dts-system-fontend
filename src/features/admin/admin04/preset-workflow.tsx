@@ -387,7 +387,7 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
     <section className="space-y-4 rounded-2xl border bg-card p-5">
      <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-       <h2 className="text-lg font-semibold">Bốc ngẫu nhiên câu hỏi theo chương (Dữ liệu đồng bộ qua Kafka)</h2>
+       <h2 className="text-lg font-semibold">Bốc ngẫu nhiên câu hỏi theo chương (Dữ liệu đồng bộ từ ngân hàng)</h2>
        <p className="text-sm text-muted-foreground">Chọn số lượng câu muốn lấy ở từng chương hoặc chọn hàng loạt toàn bộ chương, sau đó tinh chỉnh bên dưới.</p>
       </div>
       {matrix.data && (
