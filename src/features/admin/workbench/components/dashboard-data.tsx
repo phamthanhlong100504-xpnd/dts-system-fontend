@@ -114,7 +114,6 @@ export function DashboardData({ sourceOverride }: { sourceOverride?: OperationsS
           </div>
           <dl className={styles.details}>
             <MetricRow label="Chương đã công bố" value={metricValue(reports.content, "chapters")} />
-            <MetricRow label="Chương trình học đã công bố" value={metricValue(reports.content, "programs")} />
             <MetricRow label="Tình huống mô phỏng hiện hành" value={metricValue(reports.content, "simScenarios")} />
             <MetricRow label="Bộ đề mô phỏng đã công bố" value={metricValue(reports.content, "simPresets")} />
           </dl>

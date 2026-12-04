@@ -14,6 +14,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { MediaImage } from "@/components/ui/media-image";
 import { useLicenseCatalog } from "@/features/license/use-license";
 import { fetchOfficialBank, fetchOfficialBankDetails, type OfficialBankQuestion } from "../official-bank-service";
+import {
+  clearOfficialBankBrowserCache,
+  officialBankCacheKey,
+  officialBankPageCacheKey,
+  readOfficialBankCache,
+  writeOfficialBankCache,
+} from "../official-bank-cache";
 import { fetchQuestionVersionsApi, type ContentQuestionRecord } from "../admin-content-service";
 import { useBankVersions, useKafkaBackfill, useReviseQuestion } from "../use-admin-content";
 import { useAdminAccess } from "../foundation/admin-access-provider";
@@ -95,12 +102,25 @@ export function OfficialBankBrowser({
   const selectedBankMeta = availableBankVersions.find((b) => b.bankVersion === bankVersion);
   const isArchivedBank = selectedBankMeta?.status === "ARCHIVED";
 
+  const bankCacheKey = officialBankCacheKey(access?.actorId, license, bankVersion, isArchivedBank);
+  const bankCached = useMemo(
+    () => (license && bankVersion ? readOfficialBankCache(bankCacheKey) : undefined),
+    [bankCacheKey, license, bankVersion]
+  );
+
   const bank = useQuery({
     queryKey: ["admin", "official-bank", access?.actorId, license, bankVersion, isArchivedBank],
-    queryFn: ({ signal }) => fetchOfficialBank(bankVersion, license, signal, isArchivedBank),
+    queryFn: async ({ signal }) => {
+      const fresh = await fetchOfficialBank(bankVersion, license, signal, isArchivedBank);
+      writeOfficialBankCache(bankCacheKey, fresh);
+      return fresh;
+    },
     enabled: !error && can("questions", "read") && Boolean(license && bankVersion),
+    initialData: () => bankCached?.data,
+    initialDataUpdatedAt: bankCached?.savedAt,
     retry: false,
-    staleTime: 0,
+    staleTime: 10 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
   });
 
   const chapterCounts = useMemo(() => {
@@ -129,6 +149,23 @@ export function OfficialBankBrowser({
   const currentPage = Math.min(page, Math.max(0, totalPages - 1));
   const metadata = eligible.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
+  const versionSig = metadata.map((q) => `${q.id}:${q.contentVersion}`).join(",");
+  const pageCacheKey = officialBankPageCacheKey(
+    access?.actorId,
+    license,
+    bankVersion,
+    isArchivedBank,
+    chapterId,
+    critical,
+    hasMedia,
+    currentPage,
+    versionSig
+  );
+  const pageCached = useMemo(
+    () => (bank.isSuccess && metadata.length > 0 ? readOfficialBankCache(pageCacheKey) : undefined),
+    [bank.isSuccess, metadata.length, pageCacheKey]
+  );
+
   const details = useQuery({
     queryKey: [
       "admin",
@@ -141,13 +178,19 @@ export function OfficialBankBrowser({
       critical,
       hasMedia,
       currentPage,
-      metadata.map((q) => `${q.id}:${q.contentVersion}`),
+      versionSig,
     ],
-    queryFn: ({ signal }) => fetchOfficialBankDetails({ ...bank.data!, questions: metadata }, signal, isArchivedBank),
+    queryFn: async ({ signal }) => {
+      const fresh = await fetchOfficialBankDetails({ ...bank.data!, questions: metadata }, signal, isArchivedBank);
+      writeOfficialBankCache(pageCacheKey, fresh);
+      return fresh;
+    },
     enabled: !error && bank.isSuccess && !bank.isFetching && metadata.length > 0,
+    initialData: () => pageCached?.data,
+    initialDataUpdatedAt: pageCached?.savedAt,
     retry: false,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: 10 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
   });
 
   const questions = (details.data?.questions ?? []).filter((q) =>
@@ -208,6 +251,7 @@ export function OfficialBankBrowser({
       {
         onSuccess: async (created) => {
           setRevising(null);
+          clearOfficialBankBrowserCache();
           await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
           await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
           if (publishNow) {
@@ -240,7 +284,10 @@ export function OfficialBankBrowser({
 
   const handleBackfill = () => {
     backfillMutation.mutate(undefined, {
-      onSuccess: (report) => {
+      onSuccess: async (report) => {
+        clearOfficialBankBrowserCache();
+        await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
         toast.success(`Đã đồng bộ ${report.chaptersSent} chương & ${report.questionsSent} câu hỏi sang Practice.`);
       },
       onError: (err) => {
@@ -258,7 +305,8 @@ export function OfficialBankBrowser({
         {!compact && (
           <div className={refined ? styles.browserHeader : "flex flex-wrap items-start justify-between gap-3"}>
             <div>
-              <h3 className={refined ? "text-[18px] font-bold" : "text-base font-bold"}>
+              <h3 className={refined ? "flex items-center gap-2.5 text-[18px] font-bold text-[#0f172a]" : "flex items-center gap-2 text-base font-bold text-[#0f172a]"}>
+                <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
                 {view === "chapters" ? "Chương ngân hàng chuẩn" : "Ngân hàng câu hỏi chuẩn"}
               </h3>
               <p className={refined ? styles.browserDescription : "mt-1 text-sm text-muted-foreground"}>
@@ -423,8 +471,8 @@ export function OfficialBankBrowser({
               </h4>
               <Button
                 type="button"
-                variant={!chapterId ? "secondary" : "ghost"}
-                className="w-full justify-between text-left"
+                variant="ghost"
+                className={!chapterId ? "w-full justify-between rounded-xl border border-[#dce5ff] bg-[#eef3ff] text-left font-semibold text-[#0758d9] hover:bg-[#e4edff]" : "w-full justify-between rounded-xl text-left text-[#334155] hover:bg-[#f8f9fc]"}
                 onClick={() => {
                   setChapter("");
                   setPage(0);
@@ -432,16 +480,17 @@ export function OfficialBankBrowser({
                 }}
               >
                 <span className="truncate">Tất cả chương</span>
-                <span className="ml-2 text-xs text-muted-foreground">{bank.data.questions.length}</span>
+                <span className={!chapterId ? "ml-2 rounded-md bg-white px-1.5 py-0.5 text-xs font-semibold text-[#0758d9]" : "ml-2 rounded-md bg-[#f1f5f9] px-1.5 py-0.5 text-xs text-[#475569]"}>{bank.data.questions.length}</span>
               </Button>
               {bank.data.chapters.map((c) => {
                 const count = chapterCounts.get(c.id) ?? 0;
+                const active = chapterId === c.id;
                 return (
                   <Button
                     key={c.id}
                     type="button"
-                    variant={chapterId === c.id ? "secondary" : "ghost"}
-                    className="h-auto w-full justify-between py-2 text-left"
+                    variant="ghost"
+                    className={active ? "h-auto w-full justify-between rounded-xl border border-[#dce5ff] bg-[#eef3ff] py-2 text-left font-semibold text-[#0758d9] hover:bg-[#e4edff]" : "h-auto w-full justify-between rounded-xl py-2 text-left text-[#334155] hover:bg-[#f8f9fc]"}
                     onClick={() => {
                       setChapter(c.id);
                       setPage(0);
@@ -452,7 +501,7 @@ export function OfficialBankBrowser({
                       <BookOpen className="size-4 shrink-0" />
                       <span className="truncate">{c.title}</span>
                     </span>
-                    <span className="ml-2 shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                    <span className={active ? "ml-2 shrink-0 rounded-md bg-white px-1.5 py-0.5 text-xs font-semibold text-[#0758d9]" : "ml-2 shrink-0 rounded-md bg-[#f1f5f9] px-1.5 py-0.5 text-xs text-[#475569]"}>
                       {count}
                     </span>
                   </Button>
@@ -504,11 +553,26 @@ export function OfficialBankBrowser({
                   <article key={q.id} className={refined ? styles.questionArticle : "space-y-3 rounded-xl border p-3.5"}>
                     <div className={refined ? styles.questionMeta : "flex flex-wrap items-center justify-between gap-2"}>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline">{adminStatusLabel(q.status)}</Badge>
+                        <Badge
+                          variant="outline"
+                          className={
+                            q.status === "PUBLISHED"
+                              ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46]"
+                              : "border-[#dce2ee] bg-[#f8f9fc] text-[#475569]"
+                          }
+                        >
+                          {adminStatusLabel(q.status)}
+                        </Badge>
                         {q.questionVersion && (
-                          <Badge variant="secondary">Phiên bản câu: V{q.questionVersion}</Badge>
+                          <Badge variant="outline" className="border-[#dce5ff] bg-[#eef3ff] font-semibold text-[#0758d9]">
+                            Phiên bản câu: V{q.questionVersion}
+                          </Badge>
                         )}
-                        {q.isCritical && <Badge variant="destructive">Điểm liệt</Badge>}
+                        {q.isCritical && (
+                          <Badge variant="outline" className="border-[#fde68a] bg-[#fffbeb] font-semibold text-[#92400e]">
+                            Điểm liệt
+                          </Badge>
+                        )}
                       </div>
                       <div className="ml-auto flex flex-wrap items-center gap-2">
                         {!onPick && !compact && (
@@ -613,6 +677,9 @@ export function OfficialBankBrowser({
         onOpenChange={setCsvOpen}
         suggestedBankVersion={suggestNextVersion(availableBankVersions)}
         onImported={(res) => {
+          clearOfficialBankBrowserCache();
+          void queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+          void queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
           if (res.bankVersion) {
             setSelectedBankVersion(res.bankVersion);
           }
