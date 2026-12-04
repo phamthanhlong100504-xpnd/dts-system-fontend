@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore, isAuthenticatedSelector, useHasHydrated } from "@/stores/auth-store";
+import { isAdminTheoryPath } from "@/features/admin/foundation/admin-navigation";
 import { useRAGStore } from "../rag-store";
 import { useRAGChat } from "../use-rag-chat";
 import { FormattedMarkdown } from "./formatted-markdown";
@@ -32,6 +33,7 @@ const SKILL_OPTIONS = [
 
 export function RAGChatWidget() {
   const pathname = usePathname();
+  const theoryChat = isAdminTheoryPath(pathname);
   const hasHydrated = useHasHydrated();
   const isAuthenticated = useAuthStore(isAuthenticatedSelector);
   const user = useAuthStore((state) => state.user);
@@ -42,6 +44,7 @@ export function RAGChatWidget() {
 
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const {
     messages,
@@ -79,6 +82,10 @@ export function RAGChatWidget() {
     }
   }, [isOpen, autoPrompt, sendMessage]);
 
+  useEffect(() => {
+    if (theoryChat && isOpen) closeButtonRef.current?.focus();
+  }, [theoryChat, isOpen]);
+
   // Chưa đăng nhập hoặc đã logout -> ẩn hoàn toàn chatbot
   if (!hasHydrated || !isAuthenticated || !user) {
     return null;
@@ -94,6 +101,11 @@ export function RAGChatWidget() {
   ) {
     return null;
   }
+
+  const closeChat = () => {
+    setIsOpen(false);
+    if (theoryChat) document.getElementById("admin-theory-chat-toggle")?.focus();
+  };
 
   const handleSend = () => {
     if (!inputText.trim() || isLoading) return;
@@ -111,7 +123,7 @@ export function RAGChatWidget() {
   return (
     <>
       {/* 1. Nút Floating Action Button mở Chat (Góc dưới phải) */}
-      {!isOpen && (
+      {!isOpen && !theoryChat && (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
@@ -131,7 +143,14 @@ export function RAGChatWidget() {
 
       {/* 2. Cửa sổ Chat Widget nổi */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 w-[420px] max-w-[calc(100vw-32px)] h-[620px] max-h-[calc(100vh-80px)] rounded-3xl bg-white shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200 font-sans">
+        <div
+          id={theoryChat ? "admin-theory-chat" : undefined}
+          role={theoryChat ? "region" : undefined}
+          aria-label={theoryChat ? "Giảng viên AI DTS" : undefined}
+          onKeyDown={theoryChat ? (event) => {
+            if (event.key === "Escape") closeChat();
+          } : undefined}
+          className={`fixed z-50 ${theoryChat ? "top-[4.5rem] right-2 max-h-[calc(100dvh-5rem)] sm:right-6" : "bottom-6 right-6 max-h-[calc(100vh-80px)]"} w-[420px] max-w-[calc(100vw-32px)] h-[620px] rounded-3xl bg-white shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200 font-sans`}>
           {/* Header */}
           <div className="px-4 py-3 bg-linear-to-r from-blue-700 via-indigo-700 to-purple-700 text-white flex items-center justify-between shrink-0 shadow-xs">
             <div className="flex items-center gap-2.5">
@@ -167,7 +186,8 @@ export function RAGChatWidget() {
               </button>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                ref={closeButtonRef}
+                onClick={closeChat}
                 title="Thu nhỏ"
                 className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               >

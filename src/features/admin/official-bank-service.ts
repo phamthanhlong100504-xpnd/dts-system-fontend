@@ -101,7 +101,8 @@ export async function fetchOfficialBankDetails(
     const explanation = q.explanations && typeof q.explanations === "object" && "text" in q.explanations && typeof q.explanations.text === "string" ? q.explanations.text : undefined;
     const rawMeta = q.metadata && typeof q.metadata === "object" ? (q.metadata as Record<string, unknown>) : null;
     const questionVersion = rawMeta && typeof rawMeta.questionVersion === "number" ? rawMeta.questionVersion : undefined;
-    return { ...meta, content: text(q.content, "nội dung câu chuẩn"), options: ordered, explanation, questionVersion };
+    const displayNo = typeof rawMeta?.sourceQuestionId === "number" ? rawMeta.sourceQuestionId : undefined;
+    return { ...meta, content: text(q.content, "nội dung câu chuẩn"), options: ordered, explanation, questionVersion, displayNo };
   });
   return { ...bank, questions };
 }

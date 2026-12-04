@@ -1,15 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
-import { Menu, Search, RefreshCw, UserRound } from "lucide-react";
+import { Bot, Menu, Search, RefreshCw, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { searchAdminNavigation, visibleAdminNavigation } from "@/features/admin/foundation/admin-navigation";
+import { useRAGStore } from "@/features/rag-chat/rag-store";
 import { AdminAccount } from "./admin-account";
-export function AdminHeader({ title, onOpenMenu, menuOpen = false }: { title?: string; onOpenMenu?: () => void; menuOpen?: boolean }) {
+export function AdminHeader({ title, onOpenMenu, menuOpen = false, theoryChat = false }: { title?: string; onOpenMenu?: () => void; menuOpen?: boolean; theoryChat?: boolean }) {
+  const chatOpen = useRAGStore((state) => state.isOpen);
+  const setChatOpen = useRAGStore((state) => state.setIsOpen);
   const { access, refresh, refreshing } = useAdminAccess();
   const name = useAuthStore((s) => s.user?.fullName || s.user?.username || s.user?.email || "Tài khoản");
   const [query, setQuery] = useState("");
@@ -41,6 +44,22 @@ export function AdminHeader({ title, onOpenMenu, menuOpen = false }: { title?: s
         </div>}
       </div>}
     </div>
+    {theoryChat && (
+      <Button
+        id="admin-theory-chat-toggle"
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="shrink-0 text-primary"
+        aria-label="Giảng viên AI"
+        aria-expanded={chatOpen}
+        aria-controls={chatOpen ? "admin-theory-chat" : undefined}
+        title="Giảng viên AI"
+        onClick={() => setChatOpen(!chatOpen)}
+      >
+        <Bot aria-hidden="true" />
+      </Button>
+    )}
     <DropdownMenu>
       <DropdownMenuTrigger asChild><button type="button" aria-label={`Tài khoản ${name}`} className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"><AdminAccount compact /></button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">

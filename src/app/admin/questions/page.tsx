@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Fragment, Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Search, Pencil, Trash2, Loader2, Eye, CheckCircle2, GitBranch, Archive, RefreshCw, FileSpreadsheet } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Ellipsis, CheckCircle2, GitBranch, Archive, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,35 +16,22 @@ import { OfficialBankBrowser } from "@/features/admin/components/official-bank-b
 import { CsvQuestionImportDialog } from "@/features/admin/components/csv-question-import-dialog";
 import { ChaptersWorkspace } from "@/features/admin/questions/chapters-workspace";
 import { AdminCan, useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
+import { AdminPageState } from "@/features/admin/foundation/components/admin-page-state";
 import { AdminPageHeader } from "@/features/admin/foundation/components/admin-page-header";
-import { adminQuestionTypeLabel } from "@/features/admin/foundation/admin-ui-labels";
+import { adminQuestionTypeLabel, adminStatusLabel } from "@/features/admin/foundation/admin-ui-labels";
 import { adminFailure } from "@/features/admin/foundation/admin-errors";
 import {
   useAdminQuestionDetail,
   useAdminQuestions,
   useArchiveQuestion,
   useDeleteQuestion,
-  useKafkaBackfill,
   usePublishQuestion,
   useReviseQuestion,
 } from "@/features/admin/use-admin-content";
 import styles from "@/features/admin/questions/admin-questions.module.css";
 
-const statusLabel: Record<string, string> = {
-  DRAFT: "Bản nháp",
-  PUBLISHED: "Đã xuất bản",
-  ARCHIVED: "Đã lưu trữ",
-  HIDDEN: "Đang ẩn",
-};
-
 function StatusBadge({ status }: { status: string }) {
-  if (status === "PUBLISHED") {
-    return <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Đã xuất bản</Badge>;
-  }
-  if (status === "ARCHIVED") {
-    return <Badge variant="secondary" className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Đã lưu trữ</Badge>;
-  }
-  return <Badge variant="secondary" className="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">{statusLabel[status] ?? status}</Badge>;
+  return <Badge variant="secondary" className={status === "PUBLISHED" ? styles.publishedBadge : undefined}>{adminStatusLabel(status)}</Badge>;
 }
 
 export default function AdminQuestionsPage() {
@@ -61,6 +48,7 @@ function AdminQuestionsPageContent() {
   const { can } = useAdminAccess();
   const canReadChapters = can("chapters", "read");
   const requestedTab = searchParams.get("tab");
+  const requestChapterLeave = useRef<((next: () => void) => void) | null>(null);
   const [manualTab, setManualTab] = useState<"official" | "others" | "chapters" | null>(null);
   const sectionTab: "official" | "others" | "chapters" = manualTab
     ?? (requestedTab === "chapters" && canReadChapters
@@ -68,7 +56,7 @@ function AdminQuestionsPageContent() {
       : requestedTab === "others"
         ? "others"
         : "official");
-  const [activeTab, setActiveTab] = useState<"ALL" | "PUBLISHED" | "DRAFT">("ALL");
+  const [activeTab, setActiveTab] = useState<"ALL" | "PUBLISHED" | "DRAFT" | "ARCHIVED">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -77,16 +65,13 @@ function AdminQuestionsPageContent() {
   const [csvCustomOpen, setCsvCustomOpen] = useState(false);
 
   const { data: questions = [], isLoading, isError: questionsError } = useAdminQuestions();
-  const { data: viewingQuestionDetail, isLoading: isLoadingDetail } = useAdminQuestionDetail(viewingId);
   const deleteMutation = useDeleteQuestion();
   const publishMutation = usePublishQuestion();
   const archiveMutation = useArchiveQuestion();
   const reviseMutation = useReviseQuestion();
-  const backfillMutation = useKafkaBackfill();
 
   const filteredQuestions = questions.filter((q) => {
-    if (activeTab === "PUBLISHED" && q.status !== "PUBLISHED") return false;
-    if (activeTab === "DRAFT" && q.status !== "DRAFT") return false;
+    if (activeTab !== "ALL" && q.status !== activeTab) return false;
     if (
       searchQuery &&
       !q.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
@@ -97,8 +82,7 @@ function AdminQuestionsPageContent() {
     return true;
   });
 
-  const publishedCount = questions.filter((q) => q.status === "PUBLISHED").length;
-  const draftCount = questions.filter((q) => q.status === "DRAFT").length;
+  const statuses = ["ALL", "PUBLISHED", "DRAFT", "ARCHIVED"] as const;
 
   const pageSize = 20;
   const totalPages = Math.ceil(filteredQuestions.length / pageSize);
@@ -130,11 +114,11 @@ function AdminQuestionsPageContent() {
     setBusyId(rawId);
     publishMutation.mutate(rawId, {
       onSuccess: () => {
-        toast.success("Đã xuất bản câu hỏi & đồng bộ dữ liệu sang Practice!");
+        toast.success("Đã công bố câu hỏi & đồng bộ dữ liệu sang Practice!");
         setBusyId(null);
       },
       onError: (err) => {
-        toast.error(adminFailure(err, "Xuất bản câu hỏi thất bại.").message);
+        toast.error(adminFailure(err, "Công bố câu hỏi thất bại.").message);
         setBusyId(null);
       },
     });
@@ -175,44 +159,21 @@ function AdminQuestionsPageContent() {
 
   return (
     <div className={styles.page}>
-      <AdminPageHeader
-        title="Ngân hàng câu hỏi"
-        description="Tra cứu ngân hàng chuẩn theo hạng GPLX, quản lý câu hỏi biên soạn và cấu trúc chương học."
-        actions={(
-          <div className="flex flex-wrap items-center gap-2">
-            <AdminCan resource="questions" action="update">
-              <Button
-                variant="outline"
-                onClick={() => backfillMutation.mutate(undefined, {
-                  onSuccess: (r) => toast.success(`Đã đồng bộ ${r.chaptersSent} chương & ${r.questionsSent} câu hỏi sang Practice.`),
-                  onError: (err) => toast.error(adminFailure(err, "Đồng bộ dữ liệu thất bại.").message),
-                })}
-                disabled={backfillMutation.isPending}
-                className="gap-2"
-              >
-                {backfillMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                Đồng bộ dữ liệu
-              </Button>
-            </AdminCan>
-            <AdminCan resource="questions" action="create">
-              <Button variant="outline" onClick={() => setCsvCustomOpen(true)} className="gap-2">
-                <FileSpreadsheet className="h-4 w-4" />
-                Nhập CSV (Tự biên soạn)
-              </Button>
-            </AdminCan>
-            <AdminCan resource="questions" action="create">
-              <Button asChild className="gap-2">
-                <Link href="/admin/questions/create">
-                  <Plus className="h-4 w-4" />
-                  Tạo câu hỏi mới
-                </Link>
-              </Button>
-            </AdminCan>
-          </div>
-        )}
-      />
+      <AdminPageHeader title="Ngân hàng câu hỏi" />
 
-      <Tabs value={sectionTab} onValueChange={(value) => setManualTab(value as "official" | "others" | "chapters")} className={styles.tabShell}>
+      <Tabs
+        value={sectionTab}
+        onValueChange={(value) => {
+          if (value !== "official" && value !== "others" && value !== "chapters") return;
+          const changeTab = () => {
+            setViewingId(null);
+            setManualTab(value);
+          };
+          if (sectionTab === "chapters" && requestChapterLeave.current) requestChapterLeave.current(changeTab);
+          else changeTab();
+        }}
+        className={styles.tabShell}
+      >
         <TabsList className={styles.tabList}>
           <TabsTrigger value="official" className={styles.tabTrigger}>Ngân hàng chuẩn</TabsTrigger>
           <TabsTrigger value="others" className={styles.tabTrigger}>Câu hỏi biên soạn</TabsTrigger>
@@ -225,27 +186,45 @@ function AdminQuestionsPageContent() {
           <OfficialBankBrowser view="questions" questionsView />
         </TabsContent>
 
-        <TabsContent value="others" className="space-y-4">
+        <TabsContent value="others" className="space-y-3">
+          <AdminCan resource="questions" action="create">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild size="sm">
+                <Link href="/admin/questions/create"><Plus aria-hidden="true" />Tạo câu hỏi</Link>
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setCsvCustomOpen(true)}>
+                <FileSpreadsheet aria-hidden="true" />Nhập CSV
+              </Button>
+            </div>
+          </AdminCan>
           <section className={styles.filterCard}>
             <div className={styles.toolbar}>
               <div className={styles.filterPills}>
-                <Button variant={activeTab === "ALL" ? "default" : "outline"} size="sm" onClick={() => { setActiveTab("ALL"); setCurrentPage(0); }} className={styles.filterPill}>
-                  Tất cả ({questions.length})
-                </Button>
-                <Button variant={activeTab === "PUBLISHED" ? "default" : "outline"} size="sm" onClick={() => { setActiveTab("PUBLISHED"); setCurrentPage(0); }} className={styles.filterPill}>
-                  Đã xuất bản ({publishedCount})
-                </Button>
-                <Button variant={activeTab === "DRAFT" ? "default" : "outline"} size="sm" onClick={() => { setActiveTab("DRAFT"); setCurrentPage(0); }} className={styles.filterPill}>
-                  Bản nháp ({draftCount})
-                </Button>
+                {statuses.map((status) => (
+                  <Button
+                    key={status}
+                    variant={activeTab === status ? "default" : "outline"}
+                    size="sm"
+                    aria-pressed={activeTab === status}
+                    onClick={() => {
+                      setActiveTab(status);
+                      setCurrentPage(0);
+                      setViewingId(null);
+                    }}
+                    className={styles.filterPill}
+                  >
+                    {status === "ALL" ? `Tất cả (${questions.length})` : `${adminStatusLabel(status)} (${questions.filter((q) => q.status === status).length})`}
+                  </Button>
+                ))}
               </div>
 
               <div className={styles.searchBox}>
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Tìm theo nội dung hoặc mã câu hỏi"
+                  aria-label="Tìm câu hỏi biên soạn"
+                  placeholder="Tìm nội dung hoặc mã câu"
                   value={searchQuery}
-                  onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(0); }}
+                  onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(0); setViewingId(null); }}
                   className={styles.searchInput}
                 />
               </div>
@@ -254,114 +233,109 @@ function AdminQuestionsPageContent() {
 
           <section className={styles.tableCard}>
             <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th className="w-28">Mã câu</th>
-                    <th>Nội dung câu hỏi</th>
-                    <th className="w-36">Loại câu</th>
-                    <th className="w-32">Trạng thái</th>
-                    <th className="w-28 text-right">Thao tác</th>
+              <table className={styles.table} data-theory-list role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" className="w-28">Mã câu</th>
+                    <th role="columnheader">Nội dung câu hỏi</th>
+                    <th role="columnheader" className="w-36">Loại câu</th>
+                    <th role="columnheader" className="w-32">Trạng thái</th>
+                    <th role="columnheader" className="w-28 text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {questionsError ? (
-                    <tr>
-                      <td colSpan={5} className={styles.emptyState}>Không tải được danh sách câu hỏi. Vui lòng kiểm tra quyền truy cập hoặc thử lại.</td>
+                    <tr role="row">
+                      <td role="cell" colSpan={5} className={styles.emptyState}>Không tải được danh sách câu hỏi. Vui lòng kiểm tra quyền truy cập hoặc thử lại.</td>
                     </tr>
                   ) : isLoading ? (
                     Array.from({ length: 5 }).map((_, i) => (
-                      <tr key={i}>
-                        <td><Skeleton className="h-4 w-20" /></td>
-                        <td><Skeleton className="h-4 w-full max-w-xs" /></td>
-                        <td><Skeleton className="h-4 w-24" /></td>
-                        <td><Skeleton className="h-5 w-20 rounded-full" /></td>
-                        <td><Skeleton className="ml-auto h-8 w-16" /></td>
+                      <tr key={i} role="row">
+                        <td role="cell"><Skeleton className="h-4 w-20" /></td>
+                        <td role="cell"><Skeleton className="h-4 w-full max-w-xs" /></td>
+                        <td role="cell"><Skeleton className="h-4 w-24" /></td>
+                        <td role="cell"><Skeleton className="h-5 w-20 rounded-full" /></td>
+                        <td role="cell"><Skeleton className="ml-auto h-8 w-16" /></td>
                       </tr>
                     ))
                   ) : filteredQuestions.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className={styles.emptyState}>
+                    <tr role="row">
+                      <td role="cell" colSpan={5} className={styles.emptyState}>
                         {searchQuery ? "Không tìm thấy câu hỏi phù hợp." : "Chưa có câu hỏi biên soạn trong hệ thống."}
                       </td>
                     </tr>
                   ) : (
                     visibleQuestions.map((q) => (
-                      <tr key={q.rawId || q.id}>
-                        <td className={styles.codeCell}>{q.id}</td>
-                        <td className={styles.questionText}>
-                          <div className="flex items-center gap-2">
-                            <span>{q.title}</span>
-                            {q.isCritical && <Badge variant="destructive" className="shrink-0 px-1.5 py-0 text-[10.5px]">⚠️ Điểm liệt</Badge>}
-                          </div>
-                        </td>
-                        <td className="text-muted-foreground">{adminQuestionTypeLabel(q.type)}</td>
-                        <td><StatusBadge status={q.status} /></td>
-                        <td className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" title="Xem chi tiết" onClick={() => setViewingId(q.rawId)}>
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <AdminCan resource="questions" action="update">
-                              {q.rawId && q.status !== "PUBLISHED" && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-emerald-700 hover:bg-emerald-50"
-                                  title="Xuất bản & Đồng bộ dữ liệu sang Practice"
-                                  disabled={busyId === q.rawId}
-                                  onClick={() => handlePublish(q.rawId)}
-                                >
-                                  {busyId === q.rawId ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                                </Button>
-                              )}
-                              {q.rawId && q.status === "PUBLISHED" && (
-                                <>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-primary hover:bg-primary/10"
-                                    title="Sửa thành phiên bản mới (Lưu trữ bản cũ)"
-                                    disabled={busyId === q.rawId}
-                                    onClick={() => handleRevise(q.rawId)}
-                                  >
-                                    {busyId === q.rawId ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitBranch className="h-4 w-4" />}
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-amber-700 hover:bg-amber-50"
-                                    title="Lưu trữ (Archive)"
-                                    disabled={busyId === q.rawId}
-                                    onClick={() => handleArchive(q.rawId)}
-                                  >
-                                    <Archive className="h-4 w-4" />
-                                  </Button>
-                                </>
-                              )}
-                              {q.rawId && (
-                                <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
-                                  <Link href={`/admin/questions/edit/${q.rawId}`} title="Chỉnh sửa" aria-label="Chỉnh sửa câu hỏi">
-                                    <Pencil className="h-4 w-4" />
-                                  </Link>
-                                </Button>
-                              )}
-                            </AdminCan>
-                            <AdminCan resource="questions" action="delete">
+                      <Fragment key={q.rawId || q.id}>
+                        <tr role="row">
+                          <td role="cell" data-label="Mã câu" className={styles.codeCell}>{q.id}</td>
+                          <td role="cell" data-label="Nội dung" className={styles.questionText}>
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="line-clamp-2">{q.title}</span>
+                              {q.isCritical && <Badge variant="outline" className={styles.criticalBadge}>Điểm liệt</Badge>}
+                            </div>
+                          </td>
+                          <td role="cell" data-label="Loại câu" className="text-muted-foreground">{adminQuestionTypeLabel(q.type)}</td>
+                          <td role="cell" data-label="Trạng thái"><StatusBadge status={q.status} /></td>
+                          <td role="cell" data-label="Thao tác" className="text-right">
+                            <div className="flex flex-wrap items-center justify-end gap-1">
                               <Button
+                                type="button"
                                 variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                title={q.status === "PUBLISHED" ? "Không thể xóa câu hỏi đã xuất bản. Hãy lưu trữ câu hỏi trước." : q.status === "ARCHIVED" ? "Không thể xóa câu hỏi đã lưu trữ." : "Xóa"}
-                                disabled={deletingId === q.rawId || !q.rawId || q.status === "PUBLISHED" || q.status === "ARCHIVED"}
-                                onClick={() => handleDelete(q.rawId, q.title)}
+                                size="sm"
+                                aria-expanded={Boolean(q.rawId && viewingId === q.rawId)}
+                                disabled={!q.rawId}
+                                onClick={() => setViewingId(viewingId === q.rawId ? null : q.rawId)}
                               >
-                                {deletingId === q.rawId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                {q.rawId && viewingId === q.rawId ? "Thu gọn" : "Xem chi tiết"}
                               </Button>
-                            </AdminCan>
-                          </div>
-                        </td>
-                      </tr>
+                              {q.rawId && (can("questions", "update") || can("questions", "delete")) && (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Thao tác câu hỏi ${q.id}`}>
+                                      <Ellipsis aria-hidden="true" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="w-max">
+                                    {can("questions", "update") && (
+                                      <>
+                                        <DropdownMenuItem asChild>
+                                          <Link href={`/admin/questions/edit/${q.rawId}`}><Pencil />Chỉnh sửa</Link>
+                                        </DropdownMenuItem>
+                                        {q.status === "PUBLISHED" ? (
+                                          <>
+                                            <DropdownMenuItem disabled={busyId === q.rawId} onSelect={() => handleRevise(q.rawId)}><GitBranch />Tạo phiên bản mới</DropdownMenuItem>
+                                            <DropdownMenuItem disabled={busyId === q.rawId} onSelect={() => handleArchive(q.rawId)}><Archive />Lưu trữ</DropdownMenuItem>
+                                          </>
+                                        ) : (
+                                          <DropdownMenuItem disabled={busyId === q.rawId} onSelect={() => handlePublish(q.rawId)}><CheckCircle2 />Công bố</DropdownMenuItem>
+                                        )}
+                                      </>
+                                    )}
+                                    {can("questions", "delete") && (
+                                      <DropdownMenuItem
+                                        variant="destructive"
+                                        disabled={deletingId === q.rawId || q.status === "PUBLISHED" || q.status === "ARCHIVED"}
+                                        onSelect={() => handleDelete(q.rawId, q.title)}
+                                      >
+                                        <Trash2 />Xóa
+                                      </DropdownMenuItem>
+                                    )}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              )}
+                              {q.rawId && (busyId === q.rawId || deletingId === q.rawId) && <Loader2 className="size-4 animate-spin" aria-label="Đang xử lý" />}
+                            </div>
+                          </td>
+                        </tr>
+                        {q.rawId && viewingId === q.rawId && (
+                          <tr role="row">
+                            <td role="cell" colSpan={5}>
+                              <QuestionPreview questionId={q.rawId} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))
                   )}
                 </tbody>
@@ -372,9 +346,9 @@ function AdminQuestionsPageContent() {
               <span>Hiển thị {visibleQuestions.length} / {filteredQuestions.length} câu hỏi</span>
               {totalPages > 1 && (
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" disabled={displayedPage === 0} onClick={() => setCurrentPage(displayedPage - 1)}>Trang trước</Button>
+                  <Button variant="outline" size="sm" disabled={displayedPage === 0} onClick={() => { setCurrentPage(displayedPage - 1); setViewingId(null); }}>Trang trước</Button>
                   <span>Trang {displayedPage + 1} / {totalPages}</span>
-                  <Button variant="outline" size="sm" disabled={displayedPage + 1 >= totalPages} onClick={() => setCurrentPage(displayedPage + 1)}>Trang sau</Button>
+                  <Button variant="outline" size="sm" disabled={displayedPage + 1 >= totalPages} onClick={() => { setCurrentPage(displayedPage + 1); setViewingId(null); }}>Trang sau</Button>
                 </div>
               )}
             </div>
@@ -383,81 +357,10 @@ function AdminQuestionsPageContent() {
 
         {canReadChapters && (
           <TabsContent value="chapters" className="space-y-4">
-            <ChaptersWorkspace />
+            <ChaptersWorkspace leaveGuardRef={requestChapterLeave} />
           </TabsContent>
         )}
       </Tabs>
-
-      <Dialog open={!!viewingId} onOpenChange={(open) => !open && setViewingId(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl">Chi tiết câu hỏi</DialogTitle>
-            <DialogDescription className="sr-only">Chi tiết câu hỏi</DialogDescription>
-          </DialogHeader>
-
-          {isLoadingDetail ? (
-            <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-          ) : viewingQuestionDetail ? (
-            <div className="mt-4 space-y-6">
-              <div className={styles.dialogSection}>
-                <div className="space-y-5 p-5">
-                  <div className="space-y-2">
-                    <h4 className="text-[14.5px]/5 font-semibold uppercase text-muted-foreground">Nội dung câu hỏi</h4>
-                    <p className="text-base font-medium leading-relaxed">{viewingQuestionDetail.title}</p>
-                    {viewingQuestionDetail.isCritical && <Badge variant="destructive" className="mt-1">⚠️ Câu điểm liệt</Badge>}
-                  </div>
-
-                  {viewingQuestionDetail.imageUrl && (
-                    <div className="space-y-2">
-                      <h4 className="text-[14.5px]/5 font-semibold uppercase text-muted-foreground">Hình ảnh minh họa</h4>
-                      <MediaImage src={viewingQuestionDetail.imageUrl} alt="Hình ảnh minh họa" className="mx-auto block max-h-[300px] w-auto max-w-full rounded-xl border bg-muted/20 object-contain" />
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <h4 className="text-[14.5px]/5 font-semibold uppercase text-muted-foreground">Các lựa chọn</h4>
-                    <div className={styles.optionsGrid}>
-                      {viewingQuestionDetail.options?.map((opt, idx: number) => {
-                        const isCorrect = opt.isCorrect || opt.is_correct || opt.correct;
-                        return (
-                          <div key={idx} className={`${styles.optionItem} ${isCorrect ? styles.optionCorrect : ""}`}>
-                            <strong>{opt.label || String.fromCharCode(65 + idx)}. </strong>
-                            {opt.content || opt.text}
-                            {isCorrect && <span className="ml-2 font-semibold">✓ Đáp án đúng</span>}
-                          </div>
-                        );
-                      })}
-                      {(!viewingQuestionDetail.options || viewingQuestionDetail.options.length === 0) && (
-                        <p className="text-[14.5px]/5 italic text-muted-foreground">Không có lựa chọn nào.</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {viewingQuestionDetail.explanation && (
-                    <div className="space-y-2">
-                      <h4 className="text-[14.5px]/5 font-semibold uppercase text-muted-foreground">Giải thích / Mẹo nhớ</h4>
-                      <div className={styles.helperPanel}>{viewingQuestionDetail.explanation}</div>
-                    </div>
-                  )}
-
-                  <div className={styles.dialogGrid}>
-                    <div>
-                      <p className={styles.dialogLabel}>Trạng thái</p>
-                      <StatusBadge status={viewingQuestionDetail.status} />
-                    </div>
-                    <div>
-                      <p className={styles.dialogLabel}>Loại câu hỏi</p>
-                      <p className={styles.dialogValue}>{adminQuestionTypeLabel(viewingQuestionDetail.type)}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className={styles.emptyState}>Không tải được dữ liệu chi tiết.</div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       <CsvQuestionImportDialog
         mode="CUSTOM"
@@ -465,5 +368,38 @@ function AdminQuestionsPageContent() {
         onOpenChange={setCsvCustomOpen}
       />
     </div>
+  );
+}
+
+function QuestionPreview({ questionId }: { questionId: string }) {
+  const detail = useAdminQuestionDetail(questionId);
+  if (detail.isPending) return <AdminPageState state="loading" title="Đang tải chi tiết câu hỏi" />;
+  if (detail.isError || !detail.data) {
+    return <AdminPageState state="error" title="Không tải được chi tiết câu hỏi" error={detail.error} onRetry={() => void detail.refetch()} />;
+  }
+  const question = detail.data;
+
+  return (
+    <section className={styles.bankQuestionDetail} aria-label="Chi tiết câu hỏi">
+      <p className={styles.questionContent}>{question.title}</p>
+      {question.imageUrl && (
+        <MediaImage src={question.imageUrl} alt="Hình ảnh minh họa" className="mx-auto max-h-64 max-w-full rounded-lg border object-contain" />
+      )}
+      {question.options?.length ? (
+        <div className={styles.optionsGrid}>
+          {question.options.map((option, index) => {
+            const isCorrect = option.isCorrect || option.is_correct || option.correct;
+            return (
+              <p key={index} className={`${styles.optionItem} ${isCorrect ? styles.optionCorrect : ""}`}>
+                <strong>{option.label || String.fromCharCode(65 + index)}. </strong>
+                {option.content || option.text}
+                {isCorrect && <span className="ml-2 font-semibold">✓ Đáp án đúng</span>}
+              </p>
+            );
+          })}
+        </div>
+      ) : <p className="text-sm text-muted-foreground">Không có lựa chọn nào.</p>}
+      {question.explanation && <p className="rounded-lg bg-primary/5 p-3 text-sm"><strong>Giải thích </strong>{question.explanation}</p>}
+    </section>
   );
 }

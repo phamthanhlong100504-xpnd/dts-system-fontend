@@ -13,12 +13,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 16px 20px;
-  border: 1px solid #e3e5ec;
-  border-radius: 16px;
-  background: var(--card);
-  box-shadow: 0 2px 10px rgba(16, 24, 40, 0.04);
+  gap: 8px;
 }
 
 .createCard,
@@ -123,24 +118,22 @@
 .chapterListItem {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 15px;
-  border: 1px solid #e5e9f0;
-  border-radius: 14px;
-  background: #fff;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .unselectedChapter:hover {
-  background: #f8faff;
-  border-color: #bdcafa;
+  background: var(--muted);
+  border-color: var(--ring);
 }
 
 .selectedChapter {
-  border-color: #9bb4fb;
-  background: #eef3ff;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
 }
 
 .chapterItemTop {
@@ -148,6 +141,16 @@
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
+  width: 100%;
+  padding: 3px;
+  border-radius: 4px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chapterItemTop:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .chapterItemTop svg {

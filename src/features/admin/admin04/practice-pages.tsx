@@ -52,7 +52,7 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
  const [matrixLicense, setMatrixLicense] = useState(initialLicense);
  const [resolvingId, setResolvingId] = useState<string | null>(null);
  const [resolveError, setResolveError] = useState('');
- const [showAllAffected, setShowAllAffected] = useState(false);
+ const [showAffected, setShowAffected] = useState(false);
  const permitted = Boolean(access && !error && can('practice-exam-sets', 'read'));
  const who = access?.actorId ?? '';
  const list = useQuery({ queryKey: ['admin', 'admin04', 'practice', 'active', who, filter], queryFn: ({ signal }) => listPractice(who, { ...filter, scope: 'ACTIVE' }, signal), enabled: permitted && tab === 'presets', retry: false });
@@ -78,11 +78,11 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
  };
 
  return <div className={styles.page} data-testid="admin-practice-sets-page">
-  <AdminPageHeader title="Bộ đề luyện tập" description="Quản lý bộ đề phiên bản mới nhất, xem lại lịch sử đã lưu trữ (chỉ xem) và cấu hình thi thử theo hạng GPLX." actions={can('practice-exam-sets', 'create') ? <Button asChild><Link href="/admin/practice-exam-sets/create">Tạo bộ đề</Link></Button> : undefined}/>
-  <div className={styles.tabs} role="group" aria-label="Nội dung bộ đề">
-   <Button className={styles.tabButton} variant={tab === 'presets' ? 'default' : 'outline'} onClick={() => setTab('presets')}>Bộ đề hiện hành</Button>
-   <Button className={styles.tabButton} variant={tab === 'archived' ? 'default' : 'outline'} onClick={() => setTab('archived')}>Đã lưu trữ (Chỉ xem)</Button>
-   <Button className={styles.tabButton} variant={tab === 'matrix' ? 'default' : 'outline'} onClick={() => setTab('matrix')}>Cấu hình thi ngẫu nhiên</Button>
+  <AdminPageHeader title="Bộ đề luyện tập" actions={can('practice-exam-sets', 'create') ? <Button asChild><Link href="/admin/practice-exam-sets/create">Tạo bộ đề</Link></Button> : undefined}/>
+  <div className={styles.tabs} data-theory-tabs role="group" aria-label="Nội dung bộ đề">
+   <Button className={styles.tabButton} variant={tab === 'presets' ? 'default' : 'outline'} aria-pressed={tab === 'presets'} onClick={() => setTab('presets')}>Hiện hành</Button>
+   <Button className={styles.tabButton} variant={tab === 'archived' ? 'default' : 'outline'} aria-pressed={tab === 'archived'} onClick={() => setTab('archived')}>Đã lưu trữ</Button>
+   <Button className={styles.tabButton} variant={tab === 'matrix' ? 'default' : 'outline'} aria-pressed={tab === 'matrix'} onClick={() => setTab('matrix')}>Cấu hình thi ngẫu nhiên</Button>
   </div>
   {loading ? <AdminPageState state="loading"/> : !permitted ? <AdminPageState state="forbidden" title="Bạn chưa được cấp quyền xem bộ đề luyện tập"/> : tab === 'matrix' ? <>
    <section className={styles.panel}>
@@ -93,9 +93,9 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
    {!matrixLicense ? <AdminPageState state="empty" title="Chọn hạng GPLX để xem cấu hình" /> : matrix.isPending ? <AdminPageState state="loading" /> : matrix.isError ? <AdminPageState state="error" error={matrix.error} onRetry={() => void matrix.refetch()} /> : matrix.data ? <Matrix value={matrix.data} /> : null}
   </> : tab === 'archived' ? <>
    <section className="rounded-2xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-    Đây là danh sách các phiên bản <strong>Đã lưu trữ (Chỉ xem)</strong> để tra cứu lịch sử. Để chỉnh sửa hoặc tạo phiên bản tiếp theo, hãy thao tác trên <strong>phiên bản mới nhất</strong> ở tab <em>Bộ đề hiện hành</em>.
+    <strong>Chỉ xem.</strong> Mở tab Hiện hành để chỉnh sửa bộ đề.
    </section>
-   <form className={`${styles.panel} ${styles.practiceFilterBar}`} onSubmit={e => { e.preventDefault(); setArchivedFilter({ ...archivedDraft, status: 'ARCHIVED', page: 0 }); }}>
+   <form className={`${styles.panel} ${styles.practiceFilterBar}`} data-theory-filter="practice" onSubmit={e => { e.preventDefault(); setArchivedFilter({ ...archivedDraft, status: 'ARCHIVED', page: 0 }); }}>
     <div className={styles.formGridFour}>
      <label className="flex flex-col gap-2 font-semibold">Hạng GPLX
       <select className="rounded-xl border bg-background px-3" value={archivedDraft.licenseClass} onChange={e => setArchivedDraft(x => ({ ...x, licenseClass: e.target.value }))}><option value="">Tất cả hạng</option>{catalog.data?.map(l => <option key={l.code} value={l.code}>{l.code} — {l.title}</option>)}</select>
@@ -111,26 +111,28 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
    </form>
    <section className={styles.tableCard}>
     <div className={styles.tableWrap}>
-     <table className={styles.table}><thead><tr>{['Bộ đề', 'Hạng', 'Ngân hàng câu hỏi', 'Số câu / Thời gian', 'Phiên bản', 'Trạng thái', 'Cập nhật', 'Thao tác'].map(x => <th key={x}>{x}</th>)}</tr></thead>
-      <tbody>{archivedList.data?.items.map(x => <tr key={x.id}>
-       <td>
+     <table className={styles.table} data-theory-list role="table"><thead role="rowgroup"><tr role="row">{['Bộ đề', 'Hạng', 'Ngân hàng câu hỏi', 'Cấu hình và phiên bản', 'Trạng thái', 'Cập nhật', 'Thao tác'].map(x => <th role="columnheader" key={x}>{x}</th>)}</tr></thead>
+      <tbody role="rowgroup">{archivedList.data?.items.map(x => <tr key={x.id} role="row">
+       <td role="cell">
         <p className={styles.tableTitle}>{x.title}</p>
         <span className={styles.tableSecondary}>{x.code}</span>
        </td>
-       <td>{x.licenseClass}</td><td>{x.bankVersion}</td><td>{x.totalQuestions} câu / {x.durationMinutes} phút</td>
-       <td>
+       <td role="cell" data-label="Hạng">{x.licenseClass}</td>
+       <td role="cell" data-label="Ngân hàng">{x.bankVersion}</td>
+       <td role="cell" data-label="Cấu hình và phiên bản">
+        <p>{x.totalQuestions} câu · {x.durationMinutes} phút</p>
         <span className="font-semibold">Phiên bản {x.versionNumber}</span>
         {x.versionNumbers.length > 1 && <span className="block text-xs text-muted-foreground">Tất cả: {x.versionNumbers.join(', ')}</span>}
        </td>
-       <td><Badge variant="secondary">Đã lưu trữ · Chỉ xem</Badge></td><td>{format(x.updatedAt)}</td>
-       <td className="space-x-2">
+       <td role="cell" data-label="Trạng thái"><Badge variant="secondary">Đã lưu trữ · Chỉ xem</Badge></td><td role="cell" data-label="Cập nhật">{format(x.updatedAt)}</td>
+       <td role="cell" className="space-x-2">
         <Link className="font-semibold text-primary hover:underline" href={`/admin/practice-exam-sets/${encodeURIComponent(x.id)}`}>Xem lại</Link>
         {x.latestVersionId && x.latestVersionId !== x.id && x.latestVersionNumber > x.versionNumber && (
          <Link className="text-xs font-medium text-muted-foreground hover:underline" href={`/admin/practice-exam-sets/${encodeURIComponent(x.latestVersionId)}`}>· Bản mới nhất ({x.latestVersionNumber})</Link>
         )}
        </td>
       </tr>)}
-      {archivedList.isSuccess && !archivedList.data?.items.length && <tr><td colSpan={8} className={styles.emptyPanel}>Chưa có bộ đề đã lưu trữ nào phù hợp bộ lọc.</td></tr>}</tbody>
+      {archivedList.isSuccess && !archivedList.data?.items.length && <tr role="row"><td role="cell" colSpan={7} className={styles.emptyPanel}>Chưa có bộ đề đã lưu trữ nào phù hợp bộ lọc.</td></tr>}</tbody>
      </table>
     </div>
     {archivedList.data && <div className={styles.toolbarFooter}>
@@ -141,20 +143,29 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
    {archivedList.isPending ? <AdminPageState state="loading" /> : archivedList.isError ? <AdminPageState state="error" error={archivedList.error} onRetry={() => void archivedList.refetch()} /> : null}
   </> : <>
    {affected.data && affected.data.length > 0 && (
-    <section role="alert" className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50/90 p-5 text-amber-950">
+    <section className={styles.affectedPresets} aria-label="Bộ đề cần cập nhật">
      <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2 font-bold">
-       <AlertTriangle className="size-5 text-amber-700" />
-       <span>Có {affected.data.length} bộ đề hiện hành cần cập nhật câu hỏi do Content Builder vừa chỉnh sửa hoặc xóa câu hỏi</span>
-      </div>
-      <Badge variant="outline" className="border-amber-400 bg-white text-amber-900">Tiến độ &amp; bài cũ vẫn được giữ nguyên qua snapshot</Badge>
+      <p className="flex items-center gap-2 font-semibold" role="status">
+       <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
+       {affected.data.length} bộ đề cần cập nhật câu hỏi
+      </p>
+      <Button
+       type="button"
+       size="sm"
+       variant="outline"
+       aria-expanded={showAffected}
+       aria-controls="affected-practice-presets"
+       onClick={() => setShowAffected(!showAffected)}
+      >
+       {showAffected ? 'Thu gọn' : 'Xem bộ đề cần cập nhật'}
+      </Button>
      </div>
-     {resolveError && <p className="text-sm font-medium text-destructive">{resolveError}</p>}
-     <div className="space-y-2">
-      {(showAllAffected ? affected.data : affected.data.slice(0, 5)).map(item => {
+     {resolveError && <p role="alert" className="text-sm text-destructive">{resolveError}</p>}
+     <div id="affected-practice-presets" hidden={!showAffected} className="space-y-2">
+      {showAffected && affected.data.map(item => {
        const allReplaced = item.missingQuestions.every(m => m.resolutionType === 'REPLACED' && m.suggestedQuestionId != null);
        return (
-        <div key={item.presetId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3.5 text-sm">
+        <div key={item.presetId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3.5 text-sm text-card-foreground">
          <div className="space-y-0.5">
           <p className="font-semibold">
            [{item.code}] {item.title} · Phiên bản {item.versionNumber} · Hạng {item.licenseClass} ({labels[item.status] ?? item.status})
@@ -184,14 +195,9 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
        );
       })}
      </div>
-     {affected.data.length > 5 && (
-      <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setShowAllAffected(x => !x)}>
-       {showAllAffected ? 'Thu gọn danh sách cảnh báo' : `Xem tất cả ${affected.data.length} bộ đề cần cập nhật`}
-      </Button>
-     )}
     </section>
    )}
-   <form className={`${styles.panel} ${styles.practiceFilterBar}`} onSubmit={e => { e.preventDefault(); setFilter({ ...draft, page: 0 }); }}>
+   <form className={`${styles.panel} ${styles.practiceFilterBar}`} data-theory-filter="practice" onSubmit={e => { e.preventDefault(); setFilter({ ...draft, page: 0 }); }}>
     <div className={styles.formGridFour}>
      <label className="flex flex-col gap-2 font-semibold">Hạng GPLX
       <select className="rounded-xl border bg-background px-3" value={draft.licenseClass} onChange={e => setDraft(x => ({ ...x, licenseClass: e.target.value }))}><option value="">Tất cả hạng</option>{catalog.data?.map(l => <option key={l.code} value={l.code}>{l.code} — {l.title}</option>)}</select>
@@ -199,8 +205,8 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
      <label className="flex flex-col gap-2 font-semibold">Phiên bản câu hỏi
       <Input value={draft.bankVersion} onChange={e => setDraft(x => ({ ...x, bankVersion: e.target.value }))} placeholder="Tất cả phiên bản" />
      </label>
-     <label className="flex flex-col gap-2 font-semibold">Trạng thái (chưa lưu trữ)
-      <select className="rounded-xl border bg-background px-3" value={draft.status} onChange={e => setDraft(x => ({ ...x, status: e.target.value }))}>{['', 'PUBLISHED', 'DRAFT'].map(s => <option key={s} value={s}>{s ? labels[s] : 'Tất cả hiện hành (mới nhất)'}</option>)}</select>
+     <label className="flex flex-col gap-2 font-semibold">Trạng thái
+      <select className="rounded-xl border bg-background px-3" value={draft.status} onChange={e => setDraft(x => ({ ...x, status: e.target.value }))}>{['', 'PUBLISHED', 'DRAFT'].map(s => <option key={s} value={s}>{s ? labels[s] : 'Tất cả hiện hành'}</option>)}</select>
      </label>
      <label className="flex flex-col gap-2 font-semibold">Tìm bộ đề
       <Input value={draft.search} onChange={e => setDraft(x => ({ ...x, search: e.target.value }))} placeholder="Tên hoặc mã bộ đề" />
@@ -210,24 +216,26 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
    </form>
    <section className={styles.tableCard}>
     <div className={styles.tableWrap}>
-     <table className={styles.table}><thead><tr>{['Bộ đề', 'Hạng', 'Phiên bản câu hỏi', 'Số câu / Thời gian', 'Phiên bản', 'Trạng thái', 'Cập nhật', 'Thao tác'].map(x => <th key={x}>{x}</th>)}</tr></thead>
-      <tbody>{list.data?.items.map(x => <tr key={x.id}>
-       <td>
+     <table className={styles.table} data-theory-list role="table"><thead role="rowgroup"><tr role="row">{['Bộ đề', 'Hạng', 'Phiên bản câu hỏi', 'Cấu hình và phiên bản', 'Trạng thái', 'Cập nhật', 'Thao tác'].map(x => <th role="columnheader" key={x}>{x}</th>)}</tr></thead>
+      <tbody role="rowgroup">{list.data?.items.map(x => <tr key={x.id} role="row">
+       <td role="cell">
         <p className={styles.tableTitle}>{x.title}</p>
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
          <span className={styles.tableSecondary}>{x.code}</span>
          {x.hasMissingQuestions && <Badge variant="destructive" className="text-[11px]">Cần cập nhật câu</Badge>}
         </div>
        </td>
-       <td>{x.licenseClass}</td><td>{x.bankVersion}</td><td>{x.totalQuestions} câu / {x.durationMinutes} phút</td>
-       <td>
+       <td role="cell" data-label="Hạng">{x.licenseClass}</td>
+       <td role="cell" data-label="Ngân hàng">{x.bankVersion}</td>
+       <td role="cell" data-label="Cấu hình và phiên bản">
+        <p>{x.totalQuestions} câu · {x.durationMinutes} phút</p>
         <span className="font-semibold">Phiên bản {x.versionNumber}</span>
         {x.versionNumbers.length > 1 && <span className="block text-xs text-muted-foreground">Các bản: {x.versionNumbers.join(', ')}</span>}
        </td>
-       <td>{labels[x.status] ?? x.status}</td><td>{format(x.updatedAt)}</td>
-       <td><Link className="font-semibold text-primary hover:underline" href={`/admin/practice-exam-sets/${encodeURIComponent(x.id)}`}>Chi tiết</Link></td>
+       <td role="cell" data-label="Trạng thái"><Badge variant="outline">{labels[x.status] ?? x.status}</Badge></td><td role="cell" data-label="Cập nhật">{format(x.updatedAt)}</td>
+       <td role="cell"><Link className="font-semibold text-primary hover:underline" href={`/admin/practice-exam-sets/${encodeURIComponent(x.id)}`}>Chi tiết</Link></td>
       </tr>)}
-      {list.isSuccess && !list.data?.items.length && <tr><td colSpan={8} className={styles.emptyPanel}>Không có bộ đề hiện hành phù hợp với bộ lọc.</td></tr>}</tbody>
+      {list.isSuccess && !list.data?.items.length && <tr role="row"><td role="cell" colSpan={7} className={styles.emptyPanel}>Không có bộ đề hiện hành phù hợp với bộ lọc.</td></tr>}</tbody>
      </table>
     </div>
     {list.data && <div className={styles.toolbarFooter}>

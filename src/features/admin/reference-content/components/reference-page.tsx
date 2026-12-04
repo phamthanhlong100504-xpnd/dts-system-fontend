@@ -54,10 +54,9 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
     <div className={styles.page} data-testid={`admin-${kind}-page`}>
       <AdminPageHeader
         title={title}
-        description={traffic ? "Hiển thị danh sách biển báo giao thông thuộc phiên bản mới nhất." : "Hiển thị danh sách mẹo ghi nhớ thuộc phiên bản mới nhất."}
         actions={(
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline"><Link href={versionHref}>Bản nháp & phiên bản</Link></Button>
+            <Button asChild variant="outline"><Link href={versionHref}>Bản nháp và phiên bản</Link></Button>
             {can(kind, "create") && <Button type="button" onClick={() => setCreating(true)}><Plus className="size-4" />Tạo bản nháp</Button>}
           </div>
         )}
@@ -65,6 +64,7 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
 
       <form
         className={styles.panel}
+        data-theory-filter="reference"
         onSubmit={e => {
           e.preventDefault();
           setSelected(null);
@@ -74,7 +74,7 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
         <div className={traffic ? styles.formGridThree : `${styles.formGrid} items-end`}>
           <label className="flex flex-col gap-2 font-semibold">
             {traffic ? "Tìm biển báo" : "Tìm mẹo ghi nhớ"}
-            <Input value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="Nhập nội dung cần tìm" />
+            <Input value={keyword} onChange={e => setKeyword(e.target.value)} placeholder={traffic ? "Mã hoặc tên biển báo" : "Tiêu đề hoặc nội dung"} />
           </label>
           {traffic && (
             <label className="flex flex-col gap-2 font-semibold">
@@ -108,35 +108,35 @@ export function ReferencePage({ kind, versionHref }: { kind: ReferenceKind; vers
           </div>
           <div className={styles.tableCard}>
             <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>{traffic ? "Biển báo" : "Nội dung ghi nhớ"}</th>
-                    <th>{traffic ? "Nhóm / Hạng áp dụng" : "Thứ tự"}</th>
-                    <th>Trạng thái</th>
-                    <th className="text-right">Thao tác</th>
+              <table className={styles.table} data-theory-list role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">{traffic ? "Biển báo" : "Nội dung ghi nhớ"}</th>
+                    <th role="columnheader">{traffic ? "Nhóm / Hạng áp dụng" : "Thứ tự"}</th>
+                    <th role="columnheader">Trạng thái</th>
+                    <th role="columnheader" className="text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.content.length ? data.content.map(item => (
-                    <tr key={item.id}>
-                      <td>
+                    <tr key={item.id} role="row">
+                      <td role="cell">
                         <div className="flex items-center gap-3">
-                          {"code" in item && item.mediaFileId && <MediaImage src={item.mediaFileId} alt={item.name} className="size-16 shrink-0 rounded-xl border bg-white object-contain" />}
+                          {"code" in item && item.mediaFileId && <MediaImage src={item.mediaFileId} alt={item.name} className="size-12 shrink-0 rounded-xl border bg-white object-contain" />}
                           <div className="max-w-lg whitespace-normal">
                             <p className={styles.tableTitle}>{"code" in item ? `${item.code} — ${item.name}` : item.title}</p>
                             <p className={`${styles.tableSecondary} line-clamp-2`}>{"code" in item ? item.quickTip : item.quickRule}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-normal">
+                      <td role="cell" data-label={traffic ? "Nhóm / Hạng áp dụng" : "Thứ tự"} className="whitespace-normal">
                         {"code" in item ? <>{item.categoryName}<p className={styles.tableSecondary}>{item.applicableLicenses.join(", ")}</p></> : item.sortOrder}
                       </td>
-                      <td><Badge variant="outline">{adminStatusLabel(item.status)}</Badge></td>
-                      <td className="text-right"><Button type="button" variant="outline" size="sm" onClick={() => setSelected(item.id)}><Eye className="size-4" />Chi tiết</Button></td>
+                      <td role="cell" data-label="Trạng thái"><Badge variant="outline">{adminStatusLabel(item.status)}</Badge></td>
+                      <td role="cell" className="text-right"><Button type="button" variant="outline" size="sm" onClick={() => setSelected(item.id)}><Eye className="size-4" />Chi tiết</Button></td>
                     </tr>
                   )) : (
-                    <tr><td colSpan={4} className={styles.emptyPanel}>Không có nội dung phù hợp với bộ lọc.</td></tr>
+                    <tr role="row"><td role="cell" colSpan={4} className={styles.emptyPanel}>Không có nội dung phù hợp với bộ lọc.</td></tr>
                   )}
                 </tbody>
               </table>
