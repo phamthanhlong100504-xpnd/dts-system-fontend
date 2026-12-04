@@ -4,12 +4,11 @@ import { adminStatusLabel } from "@/features/admin/foundation/admin-ui-labels";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, FileSpreadsheet, History, Info, Loader2, Pencil, RefreshCw, Search } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, History, Info, Loader2, Pencil, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaImage } from "@/components/ui/media-image";
@@ -597,16 +596,13 @@ export function OfficialBankBrowser({
                       <div className={styles.bankQuestionRow}>
                         <div className="min-w-0">
                           <div className="mb-1 flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-semibold text-muted-foreground" title={q.id}>
-                              {q.displayNo == null ? q.id.slice(0, 8) : `Câu ${q.displayNo}`}
-                            </span>
                             <Badge variant="secondary" className={q.status === "PUBLISHED" ? styles.publishedBadge : undefined}>{adminStatusLabel(q.status)}</Badge>
                             {q.questionVersion && <Badge variant="outline">V{q.questionVersion}</Badge>}
                             {q.isCritical && <Badge variant="outline" className={styles.criticalBadge}>Điểm liệt</Badge>}
                           </div>
                           <p className="line-clamp-2 font-medium leading-snug">{q.content}</p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className={styles.bankQuestionActions}>
                           <Button
                             type="button"
                             size="sm"
@@ -618,17 +614,16 @@ export function OfficialBankBrowser({
                             {expandedQuestionId === q.id ? "Thu gọn" : "Xem chi tiết"}
                             <ChevronDown className={expandedQuestionId === q.id ? "rotate-180" : undefined} aria-hidden="true" />
                           </Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button type="button" size="icon-sm" variant="ghost" aria-label={`Thao tác câu hỏi ${q.displayNo ?? q.id.slice(0, 8)}`}>
-                                <Ellipsis aria-hidden="true" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-max">
-                              <DropdownMenuItem onSelect={() => void openHistory(q.id)}><History />Lịch sử</DropdownMenuItem>
-                              {canUpdate && <DropdownMenuItem onSelect={() => openRevise(q)}><Pencil />Sửa · Tạo phiên bản mới</DropdownMenuItem>}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          {canUpdate && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => openRevise(q)}>
+                              <Pencil aria-hidden="true" />
+                              Chỉnh sửa
+                            </Button>
+                          )}
+                          <Button type="button" size="sm" variant="outline" onClick={() => void openHistory(q.id)}>
+                            <History aria-hidden="true" />
+                            Xem lịch sử
+                          </Button>
                         </div>
                       </div>
                     ) : (
