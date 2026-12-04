@@ -328,7 +328,7 @@ export function OfficialBankBrowser({
               {availableBankVersions.map((ver) => (
                 <option key={ver.bankVersion} value={ver.bankVersion}>
                   {ver.bankVersion}
-                  {ver.status === "ARCHIVED" ? " (Đã lưu trữ)" : " (Đang áp dụng)"}
+                  {ver.status === "ARCHIVED" ? " (Lưu trữ)" : " (Hiện hành)"}
                 </option>
               ))}
             </select>
