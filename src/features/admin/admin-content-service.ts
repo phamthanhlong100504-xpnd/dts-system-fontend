@@ -199,3 +199,79 @@ export async function triggerKafkaBackfillApi() {
     skippedInvalidQuestions: Number(data.skippedInvalidQuestions ?? 0),
   };
 }
+
+export interface BankVersionSummary {
+  bankVersion: string;
+  status: string;
+  chapterCount: number;
+  questionCount: number;
+  updatedAt?: string;
+}
+
+export interface BulkQuestionImportItemPayload {
+  sourceQuestionId?: number;
+  chapterNumber?: number;
+  content: string;
+  questionType?: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+  options: Array<{ content: string; isCorrect: boolean; sortOrder: number }>;
+  explanation?: string;
+  isCritical?: boolean;
+  applicableLicenses?: string[];
+  criticalLicenses?: string[];
+  mediaFileId?: string;
+}
+
+export interface BulkQuestionImportPayload {
+  mode: "OFFICIAL" | "CUSTOM";
+  bankVersion?: string;
+  archivePreviousBankVersion?: boolean;
+  publishImmediately?: boolean;
+  onDuplicate?: "REVISE" | "SKIP";
+  items: BulkQuestionImportItemPayload[];
+}
+
+export interface BulkQuestionImportResult {
+  mode: string;
+  bankVersion?: string | null;
+  totalReceived: number;
+  createdCount: number;
+  revisedCount: number;
+  skippedCount: number;
+  chaptersCreatedOrUpdated: number;
+  kafkaTopicsTriggered: string[];
+}
+
+export async function fetchBankVersionsApi(): Promise<BankVersionSummary[]> {
+  const actor = theoryActor("questions", "read");
+  const rows = await contentBuilderApi.get<unknown>("/v1/questions/bank-versions");
+  actor.assert();
+  if (!Array.isArray(rows)) return [];
+  return rows.map((value) => {
+    const r = record(value);
+    return {
+      bankVersion: text(r.bankVersion, "phiên bản ngân hàng"),
+      status: typeof r.status === "string" ? r.status : "PUBLISHED",
+      chapterCount: Number(r.chapterCount ?? 0),
+      questionCount: Number(r.questionCount ?? 0),
+      updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : undefined,
+    };
+  });
+}
+
+export async function importBulkQuestionsApi(payload: BulkQuestionImportPayload): Promise<BulkQuestionImportResult> {
+  const actor = theoryActor("questions", "create");
+  const data = record(await contentBuilderApi.post<unknown>("/v1/questions/import-bulk", payload));
+  actor.assert();
+  return {
+    mode: typeof data.mode === "string" ? data.mode : payload.mode,
+    bankVersion: typeof data.bankVersion === "string" ? data.bankVersion : null,
+    totalReceived: Number(data.totalReceived ?? 0),
+    createdCount: Number(data.createdCount ?? 0),
+    revisedCount: Number(data.revisedCount ?? 0),
+    skippedCount: Number(data.skippedCount ?? 0),
+    chaptersCreatedOrUpdated: Number(data.chaptersCreatedOrUpdated ?? 0),
+    kafkaTopicsTriggered: Array.isArray(data.kafkaTopicsTriggered)
+      ? data.kafkaTopicsTriggered.filter((v): v is string => typeof v === "string")
+      : [],
+  };
+}

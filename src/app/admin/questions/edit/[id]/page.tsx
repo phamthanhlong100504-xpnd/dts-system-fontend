@@ -165,7 +165,7 @@ export default function EditQuestionPage() {
       });
       if (status === "PUBLISHED") {
         await publishMutation.mutateAsync(questionId);
-        toast.success("Đã xuất bản câu hỏi & đồng bộ sang Practice qua Kafka!");
+        toast.success("Đã xuất bản câu hỏi & đồng bộ dữ liệu sang Practice!");
       } else {
         toast.success("Đã cập nhật câu hỏi thành công!");
       }
@@ -403,7 +403,7 @@ export default function EditQuestionPage() {
                 className="gap-2"
               >
                 {publishMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-                Xuất bản &amp; Đồng bộ Kafka
+                Xuất bản &amp; Đồng bộ dữ liệu
               </Button>
             </>
           ) : currentStatus === "PUBLISHED" ? (

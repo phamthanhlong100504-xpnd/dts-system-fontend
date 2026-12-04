@@ -11,11 +11,14 @@ import {
   publishQuestionApi,
   archiveQuestionApi,
   triggerKafkaBackfillApi,
+  fetchBankVersionsApi,
+  importBulkQuestionsApi,
   fetchAdminQuestions,
   fetchAdminQuestionDetail,
   CreateQuestionPayload,
   UpdateQuestionPayload,
   type ReviseQuestionPayload,
+  type BulkQuestionImportPayload,
 } from "./admin-content-service";
 import {
   fetchAdminChapters,
@@ -151,6 +154,30 @@ export function useReviseQuestion() {
 export function useKafkaBackfill() {
   return useAdminMutation("questions", "update", {
     mutationFn: () => triggerKafkaBackfillApi(),
+  });
+}
+
+export function useBankVersions(enabled = true) {
+  const actorId = useAuthStore((state) => state.user?.id);
+  return useQuery({
+    queryKey: ["admin", "bank-versions", actorId],
+    queryFn: fetchBankVersionsApi,
+    staleTime: 15_000,
+    enabled: typeof window !== "undefined" && enabled,
+  });
+}
+
+export function useBulkImportQuestions() {
+  const queryClient = useQueryClient();
+  return useAdminMutation("questions", "create", {
+    mutationFn: (payload: BulkQuestionImportPayload) => importBulkQuestionsApi(payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin", "questions"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "bank-versions"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "chapters"] });
+    },
   });
 }
 
