@@ -4,13 +4,13 @@
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 1cm;
+  gap: 12px;
 }
 
 .tabShell {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .tabList {
@@ -44,7 +44,7 @@
 }
 
 .filterCard {
-  padding: 18px 20px;
+  padding: 12px 16px;
 }
 
 .browserCard {
@@ -133,7 +133,7 @@
 }
 
 .questionText {
-  min-width: 280px;
+  min-width: 0;
   color: var(--foreground);
   font-weight: 600;
 }
@@ -355,7 +355,7 @@
 
 @media (max-width: 720px) {
   .page {
-    gap: 28px;
+    gap: 12px;
   }
 
   .toolbar,
@@ -440,4 +440,163 @@
   .questionArticle { padding: 21px 19px; gap: 16px; }
   .questionPanel { gap: 18px; }
   .optionItem { padding: 12px 14px; }
+}
+
+
+.bankToolbar {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.bankFilters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.35fr);
+  align-items: end;
+  gap: 10px 14px;
+}
+
+.bankFilters label,
+.chapterFilter {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bankToolbar .select,
+.bankToolbar .browserInput {
+  min-width: 0;
+  height: 40px;
+  border-color: var(--border);
+  background: var(--background);
+}
+
+.bankToolbar .select {
+  text-overflow: ellipsis;
+}
+
+.bankFilterOptions,
+.chapterFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.chapterFilter {
+  flex: 0 1 28rem;
+  flex-wrap: nowrap;
+}
+
+.chapterFilter .select {
+  flex: 1;
+}
+
+.bankFilterOptions input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+
+.bankList {
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.bankResults,
+.bankPager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.bankResults {
+  background: var(--muted);
+}
+
+.bankPager {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+
+.bankQuestion {
+  border-top: 1px solid var(--border);
+}
+
+.bankQuestionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+  padding: 10px 16px;
+}
+
+.bankQuestionRow p,
+.bankQuestionDetail {
+  overflow-wrap: anywhere;
+}
+
+.bankQuestionDetail:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  margin: 0 16px 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+
+.bankQuestionDetail .optionItem {
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.bankQuestionDetail .optionCorrect {
+  border-color: light-dark(#a7f3d0, #166534);
+  background: light-dark(#ecfdf5, #052e16);
+  color: light-dark(#065f46, #bbf7d0);
+}
+
+.publishedBadge {
+  color: light-dark(#065f46, #bbf7d0);
+  background: light-dark(#ecfdf5, #052e16);
+}
+
+.criticalBadge {
+  color: light-dark(#92400e, #fde68a);
+  border-color: light-dark(#fcd34d, #92400e);
+  background: light-dark(#fffbeb, #451a03);
+}
+
+@container admin-theory (max-width: 640px) {
+  .bankFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bankFilters label:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container admin-theory (max-width: 430px) {
+  .bankFilters,
+  .bankQuestionRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bankToolbar,
+  .bankQuestionRow,
+  .bankResults {
+    padding-inline: 10px;
+  }
 }

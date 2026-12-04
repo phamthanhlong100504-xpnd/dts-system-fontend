@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import {
   FolderTree,
   Plus,
@@ -56,7 +56,7 @@ function ChapterStatusBadge({ status }: { status: string }) {
   if (status === "PUBLISHED") {
     return (
       <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-        Đã xuất bản
+        Đã công bố
       </Badge>
     );
   }
@@ -81,7 +81,7 @@ function ChapterStatusBadge({ status }: { status: string }) {
   );
 }
 
-export function ChaptersWorkspace() {
+export function ChaptersWorkspace({ leaveGuardRef }: { leaveGuardRef: RefObject<((next: () => void) => void) | null> }) {
   const { data: chapters = [], isLoading, isError: chaptersError, refetch: reloadChapters } = useAdminChapters();
   const createMutation = useCreateChapter();
   const deleteMutation = useDeleteChapter();
@@ -129,6 +129,11 @@ export function ChaptersWorkspace() {
     (isCreating && Boolean(newTitle || newDescription)) ||
     (isEditingInfo && (editTitle !== activeChapter?.title || editDescription !== (activeChapter?.description || "")));
   const leave = useAdminUnsavedChanges(dirty, busy || createMutation.isPending);
+  const { requestLeave } = leave;
+  useEffect(() => {
+    leaveGuardRef.current = requestLeave;
+    return () => { leaveGuardRef.current = null; };
+  }, [leaveGuardRef, requestLeave]);
   const closeCreate = () => leave.requestLeave(() => { setIsCreating(false); setNewTitle(""); setNewDescription(""); });
   const closeEdit = () => leave.requestLeave(() => setIsEditingInfo(false));
   const [creationUncertain, setCreationUncertain] = useState(false);
@@ -267,13 +272,10 @@ export function ChaptersWorkspace() {
       <div className={styles.toolbarBar}>
         <div>
           <h2 className="text-[16px] font-bold text-foreground">Chương biên soạn</h2>
-          <p className="mt-0.5 text-[14px]/5 text-muted-foreground">
-            Quản lý cấu trúc chương tùy chỉnh và sắp xếp câu hỏi thuộc từng chương.
-          </p>
         </div>
         <AdminCan resource="chapters" action="create">
           <Button variant={isCreating ? "outline" : "default"} onClick={() => (isCreating ? closeCreate() : setIsCreating(true))} className="gap-2">
-            <Plus className="h-4 w-4" /> {isCreating ? "Đóng biểu mẫu" : "Tạo chương mới"}
+            <Plus className="h-4 w-4" /> {isCreating ? "Đóng biểu mẫu" : "Tạo chương"}
           </Button>
         </AdminCan>
       </div>
@@ -343,23 +345,17 @@ export function ChaptersWorkspace() {
                 return (
                   <div
                     key={chapter.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    onClick={() => leave.requestLeave(() => { setSelectedChapterId(chapter.id); setIsEditingInfo(false); })}
-                    onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget) return;
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        leave.requestLeave(() => { setSelectedChapterId(chapter.id); setIsEditingInfo(false); });
-                      }
-                    }}
                     className={`${styles.chapterListItem} ${isSelected ? styles.selectedChapter : styles.unselectedChapter}`}
                   >
-                    <div className={styles.chapterItemTop}>
+                    <button
+                      type="button"
+                      className={styles.chapterItemTop}
+                      aria-pressed={isSelected}
+                      onClick={() => requestLeave(() => { setSelectedChapterId(chapter.id); setIsEditingInfo(false); })}
+                    >
                       <FolderTree className="h-4 w-4" aria-hidden="true" />
-                      <p className={styles.chapterItemTitle}>{chapter.title}</p>
-                    </div>
+                      <span className={styles.chapterItemTitle}>{chapter.title}</span>
+                    </button>
                     <div className={styles.chapterItemMeta}>
                       <ChapterStatusBadge status={chapter.status} />
                       <AdminCan resource="chapters" action="delete">
@@ -369,10 +365,8 @@ export function ChaptersWorkspace() {
                           className="h-7 w-7 text-muted-foreground hover:text-destructive"
                           disabled={deletingId === chapter.id || chapter.status !== "DRAFT"}
                           title={chapter.status !== "DRAFT" ? "Chỉ có thể xóa chương đang ở trạng thái bản nháp" : "Xóa chương"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(chapter.id, chapter.title);
-                          }}
+                          aria-label={`Xóa ${chapter.title}`}
+                          onClick={() => handleDelete(chapter.id, chapter.title)}
                         >
                           {deletingId === chapter.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         </Button>
@@ -393,7 +387,7 @@ export function ChaptersWorkspace() {
               </h3>
               {activeChapter && editable && (
                 <AdminCan resource="chapters" action="update">
-                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-primary" onClick={handleOpenEditInfo}>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-primary" aria-label="Chỉnh sửa chương" onClick={handleOpenEditInfo}>
                     <Edit2 className="h-3.5 w-3.5" />
                   </Button>
                 </AdminCan>
@@ -408,13 +402,13 @@ export function ChaptersWorkspace() {
                       variant="outline"
                       disabled={busy}
                       onClick={() => publishChapterMutation.mutate(undefined, {
-                        onSuccess: () => toast.success("Đã xuất bản chương & đồng bộ dữ liệu sang Practice!"),
-                        onError: (err) => toast.error(adminFailure(err, "Xuất bản chương thất bại.").message),
+                        onSuccess: () => toast.success("Đã công bố chương & đồng bộ dữ liệu sang Practice!"),
+                        onError: (err) => toast.error(adminFailure(err, "Công bố chương thất bại.").message),
                       })}
                       className="gap-1.5 text-emerald-700"
                     >
                       {publishChapterMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                      Xuất bản chương
+                      Công bố chương
                     </Button>
                   ) : (
                     <Button

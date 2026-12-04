@@ -71,6 +71,12 @@ export function findAdminPage(pathname: string): AdminNavItem | undefined {
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
+export function isAdminTheoryPath(pathname: string): boolean {
+  const theory = ADMIN_NAVIGATION.find((group) => group.id === "theory");
+  return matchesAdminPath(pathname, "/admin/chapters") ||
+    Boolean(theory?.items.some((item) => matchesAdminPath(pathname, item.href)));
+}
+
 export function visibleAdminNavigation(access: AdminAccess | null): AdminNavGroup[] {
   return ADMIN_NAVIGATION.map((group) => ({
     ...group,

@@ -1,0 +1,156 @@
+
+#admin-main-content[data-admin-theory] {
+  container: admin-theory / inline-size;
+  --dts-admin-vertical-gap: 8px;
+  padding: clamp(12px, 2vw, 24px);
+  color-scheme: light;
+}
+
+.dark #admin-main-content[data-admin-theory] {
+  color-scheme: dark;
+}
+
+#admin-main-content[data-admin-theory] .dts-admin-page-heading {
+  gap: 10px;
+  padding: 0 0 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#admin-main-content[data-admin-theory] .dts-admin-page-heading p {
+  margin-top: 4px;
+}
+
+#admin-main-content[data-admin-theory] :is([data-slot="tabs-list"], [data-theory-tabs]) {
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--muted);
+}
+
+#admin-main-content[data-admin-theory] :is([data-slot="tabs-trigger"], [data-theory-tabs] button) {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-color: transparent;
+  border-radius: 7px;
+  box-shadow: none;
+  white-space: normal;
+}
+
+#admin-main-content[data-admin-theory] :is([data-slot="tabs-trigger"][data-state="active"], [data-theory-tabs] [aria-pressed="true"]) {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+#admin-main-content[data-admin-theory] :is([data-testid="admin-traffic-signs-page"], [data-testid="admin-memory-tips-page"], [data-testid="admin-practice-sets-page"]) {
+  gap: 12px;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-filter] {
+  min-width: 0;
+  padding: 12px 16px;
+  border-color: var(--border);
+  background: var(--card);
+  box-shadow: none;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-filter="practice"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px 14px;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-filter="practice"] > div:last-child {
+  grid-column: auto;
+  justify-content: start;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-filter="reference"] > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px 14px;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-filter] button[type="submit"] {
+  justify-self: start;
+  align-self: end;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-list] {
+  min-width: 0;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-list] thead {
+  background: var(--muted);
+}
+
+#admin-main-content[data-admin-theory] [data-theory-list] :is(th, td) {
+  padding: 9px 12px;
+  border-color: var(--border);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-list] th {
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+#admin-main-content[data-admin-theory] [data-theory-list] tbody tr:hover {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+@container admin-theory (max-width: 690px) {
+  #admin-main-content[data-admin-theory] [data-theory-list] {
+    display: block;
+  }
+
+  #admin-main-content[data-admin-theory] [data-theory-list] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #admin-main-content[data-admin-theory] [data-theory-list] tbody {
+    display: block;
+  }
+
+  #admin-main-content[data-admin-theory] [data-theory-list] tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: 6px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #admin-main-content[data-admin-theory] [data-theory-list] td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  #admin-main-content[data-admin-theory] [data-theory-list] td:is(:first-child, :last-child, [data-label="Nội dung"]) {
+    grid-column: 1 / -1;
+  }
+
+  #admin-main-content[data-admin-theory] [data-theory-list] td[data-label]:not([data-label="Nội dung"], [data-label="Thao tác"])::before {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 600;
+    content: attr(data-label);
+  }
+}

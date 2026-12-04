@@ -185,3 +185,13 @@
   .practiceFilterAction { grid-column: 1; }
   .practiceFilterAction :global(button) { width: 100%; }
 }
+
+.affectedPresets {
+  display: grid;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid light-dark(#fcd34d, #92400e);
+  border-radius: 12px;
+  background: light-dark(#fffbeb, #451a03);
+  color: light-dark(#78350f, #fef3c7);
+}

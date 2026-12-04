@@ -4,11 +4,12 @@ import { adminStatusLabel } from "@/features/admin/foundation/admin-ui-labels";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, ChevronLeft, ChevronRight, FileSpreadsheet, History, Info, Loader2, Pencil, RefreshCw, Search } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, FileSpreadsheet, History, Info, Loader2, Pencil, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaImage } from "@/components/ui/media-image";
@@ -83,6 +84,7 @@ export function OfficialBankBrowser({
   const [critical, setCritical] = useState(false);
   const [hasMedia, setHasMedia] = useState(false);
   const [page, setPage] = useState(0);
+  const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
 
   const selected = catalog.data?.find((item) => item.code === license);
   const availableBankVersions = useMemo(() => {
@@ -194,10 +196,11 @@ export function OfficialBankBrowser({
   });
 
   const questions = (details.data?.questions ?? []).filter((q) =>
-    `${q.content} ${q.id}`.toLocaleLowerCase("vi-VN").includes(search.trim().toLocaleLowerCase("vi-VN"))
+    `${q.content} ${q.id}${questionsView && q.displayNo != null ? ` ${q.displayNo}` : ""}`.toLocaleLowerCase("vi-VN").includes(search.trim().toLocaleLowerCase("vi-VN"))
   );
   const excluded = new Set(excludedIds);
   const reset = () => {
+    setExpandedQuestionId(null);
     setChapter("");
     setPage(0);
     setSearch("");
@@ -301,10 +304,10 @@ export function OfficialBankBrowser({
 
   return (
     <div className="space-y-4">
-      <section className={refined ? styles.browserCard : "space-y-4 rounded-2xl border bg-card p-4 shadow-sm"}>
+      <section className={questionsView ? styles.bankToolbar : refined ? styles.browserCard : "space-y-4 rounded-2xl border bg-card p-4 shadow-sm"}>
         {!compact && (
           <div className={refined ? styles.browserHeader : "flex flex-wrap items-start justify-between gap-3"}>
-            <div>
+            {!questionsView && <div>
               <h3 className={refined ? "flex items-center gap-2.5 text-[18px] font-bold text-[#0f172a]" : "flex items-center gap-2 text-base font-bold text-[#0f172a]"}>
                 <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
                 {view === "chapters" ? "Chương ngân hàng chuẩn" : "Ngân hàng câu hỏi chuẩn"}
@@ -314,10 +317,10 @@ export function OfficialBankBrowser({
                   ? "Xem chương và câu hỏi theo từng hạng GPLX."
                   : "Sửa từng câu theo phiên bản riêng hoặc nhập hàng loạt từ CSV để đồng bộ dữ liệu sang Practice."}
               </p>
-            </div>
+            </div>}
             <div className="flex flex-wrap items-center gap-2">
               {canCreate && (
-                <Button type="button" size="sm" variant="outline" onClick={() => setCsvOpen(true)} className="gap-1.5">
+                <Button type="button" size="sm" variant={questionsView ? "default" : "outline"} onClick={() => setCsvOpen(true)} className="gap-1.5">
                   <FileSpreadsheet className="size-4" />
                   Nhập CSV
                 </Button>
@@ -339,7 +342,7 @@ export function OfficialBankBrowser({
           </div>
         )}
 
-        <div className={refined ? styles.filtersGrid : "grid items-end gap-3 md:grid-cols-3"}>
+        <div className={questionsView ? styles.bankFilters : refined ? styles.filtersGrid : "grid items-end gap-3 md:grid-cols-3"}>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Hạng GPLX
             <select
@@ -362,11 +365,14 @@ export function OfficialBankBrowser({
           </label>
 
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Phiên bản áp dụng
+            <span className="flex flex-wrap items-center gap-x-2">{questionsView ? "Phiên bản ngân hàng" : "Phiên bản áp dụng"}
+              {questionsView && isArchivedBank && <Badge variant="secondary">Chỉ xem</Badge>}
+            </span>
             <select
               aria-label="Phiên bản ngân hàng chuẩn"
               className={refined ? styles.select : "h-10 rounded-lg border bg-background px-3 text-sm"}
               value={bankVersion}
+              title={bankVersion}
               disabled={availableBankVersions.length === 0 || Boolean(selectionBankVersion)}
               onChange={(e) => {
                 setSelectedBankVersion(e.target.value);
@@ -383,31 +389,58 @@ export function OfficialBankBrowser({
           </label>
 
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Tìm trong trang đang xem
+            {questionsView ? "Tìm trong trang này" : "Tìm trong trang đang xem"}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className={refined ? styles.browserInput : "h-10 pl-9"}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setExpandedQuestionId(null);
+                }}
                 placeholder="Nội dung hoặc mã câu hỏi"
               />
             </div>
           </label>
         </div>
 
-        <div className={refined ? styles.checkboxRow : "flex flex-wrap gap-5 text-sm"}>
+        <div className={questionsView ? styles.bankFilterOptions : refined ? styles.checkboxRow : "flex flex-wrap gap-5 text-sm"}>
+          {questionsView && (
+            <label className={styles.chapterFilter}>
+              Chương
+              <select
+                className={styles.select}
+                value={chapterId}
+                disabled={!bank.data}
+                onChange={(event) => {
+                  setChapter(event.target.value);
+                  setPage(0);
+                  setSearch("");
+                  setExpandedQuestionId(null);
+                }}
+              >
+                <option value="">Tất cả chương</option>
+                {bank.data?.chapters.map((chapter) => (
+                  <option key={chapter.id} value={chapter.id}>
+                    {chapter.title} ({chapterCounts.get(chapter.id) ?? 0})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
               checked={critical}
               onChange={(e) => {
                 setCritical(e.target.checked);
+                setExpandedQuestionId(null);
                 setPage(0);
                 setSearch("");
               }}
             />
-            Chỉ câu điểm liệt theo hạng
+            {questionsView ? "Điểm liệt" : "Chỉ câu điểm liệt theo hạng"}
           </label>
           <label className="flex items-center gap-2">
             <input
@@ -415,15 +448,16 @@ export function OfficialBankBrowser({
               checked={hasMedia}
               onChange={(e) => {
                 setHasMedia(e.target.checked);
+                setExpandedQuestionId(null);
                 setPage(0);
                 setSearch("");
               }}
             />
-            Chỉ câu có ảnh minh họa
+            {questionsView ? "Có ảnh" : "Chỉ câu có ảnh minh họa"}
           </label>
         </div>
 
-        {isArchivedBank && (
+        {isArchivedBank && !questionsView && (
           <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-sm text-amber-900">
             <Info className="size-4 shrink-0 text-amber-600" />
             <span>
@@ -446,7 +480,7 @@ export function OfficialBankBrowser({
             Số lượng câu hỏi của hạng này chưa khớp hoàn toàn với ma trận chuẩn. Vui lòng kiểm tra lại nếu đang chuẩn bị nhập mới.
           </p>
         )}
-        {bank.data && (
+        {bank.data && !questionsView && (
           <div className={refined ? styles.browserStats : "flex flex-wrap gap-3 rounded-xl bg-muted/40 p-3 text-sm"}>
             <span>
               <strong>{bank.data.questions.length}</strong> câu thuộc hạng {bank.data.licenseClass}
@@ -464,8 +498,8 @@ export function OfficialBankBrowser({
         <AdminPageState state="loading" title="Đang đọc ngân hàng chuẩn" />
       ) : (
         bank.data && (
-          <div className={refined ? styles.browserBody : compact ? "grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]" : "grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]"}>
-            <aside className={refined ? styles.chapterAside : "h-fit space-y-1.5 rounded-2xl border bg-card p-3"}>
+          <div className={questionsView ? "min-w-0" : refined ? styles.browserBody : compact ? "grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]" : "grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]"}>
+            {!questionsView && <aside className={refined ? styles.chapterAside : "h-fit space-y-1.5 rounded-2xl border bg-card p-3"}>
               <h4 className={refined ? styles.chapterTitle : "p-2 text-sm font-semibold"}>
                 {view === "chapters" ? "Chương chuẩn" : "Lọc theo chương"}
               </h4>
@@ -507,9 +541,17 @@ export function OfficialBankBrowser({
                   </Button>
                 );
               })}
-            </aside>
+            </aside>}
 
-            <section className={refined ? styles.questionPanel : "min-w-0 space-y-3 rounded-2xl border bg-card p-4 shadow-sm"}>
+            <section aria-label="Danh sách câu hỏi chuẩn" className={questionsView ? styles.bankList : refined ? styles.questionPanel : "min-w-0 space-y-3 rounded-2xl border bg-card p-4 shadow-sm"}>
+              {questionsView && (
+                <div className={styles.bankResults} aria-live="polite">
+                  <span><strong>{eligible.length}</strong> / {bank.data.questions.length} câu theo bộ lọc</span>
+                  {search.trim() && details.isSuccess && !bank.isFetching && (
+                    <span><strong>{questions.length}</strong> câu khớp trên trang này</span>
+                  )}
+                </div>
+              )}
               {details.isError ? (
                 <AdminPageState
                   state="error"
@@ -530,7 +572,7 @@ export function OfficialBankBrowser({
                         Hạng {bank.data.licenseClass} không có câu hỏi thuộc {selectedChapterObj.title}
                       </p>
                       <p className="max-w-md text-sm text-muted-foreground">
-                        Theo bộ ngân hàng chuẩn hiện hành, chương này không áp dụng cho hạng {bank.data.licenseClass} (ví dụ: Cấu tạo &amp; sửa chữa ô tô). Đây là trạng thái bình thường, không phải lỗi dữ liệu.
+                        Chọn chương khác hoặc xem tất cả câu hỏi của hạng {bank.data.licenseClass}.
                       </p>
                     </div>
                     <Button
@@ -550,91 +592,135 @@ export function OfficialBankBrowser({
                 )
               ) : (
                 questions.map((q) => (
-                  <article key={q.id} className={refined ? styles.questionArticle : "space-y-3 rounded-xl border p-3.5"}>
-                    <div className={refined ? styles.questionMeta : "flex flex-wrap items-center justify-between gap-2"}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="outline"
-                          className={
-                            q.status === "PUBLISHED"
-                              ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46]"
-                              : "border-[#dce2ee] bg-[#f8f9fc] text-[#475569]"
-                          }
-                        >
-                          {adminStatusLabel(q.status)}
-                        </Badge>
-                        {q.questionVersion && (
-                          <Badge variant="outline" className="border-[#dce5ff] bg-[#eef3ff] font-semibold text-[#0758d9]">
-                            Phiên bản câu: V{q.questionVersion}
-                          </Badge>
-                        )}
-                        {q.isCritical && (
-                          <Badge variant="outline" className="border-[#fde68a] bg-[#fffbeb] font-semibold text-[#92400e]">
-                            Điểm liệt
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="ml-auto flex flex-wrap items-center gap-2">
-                        {!onPick && !compact && (
-                          <Button type="button" size="sm" variant="outline" onClick={() => void openHistory(q.id)} className="gap-1.5">
-                            <History className="size-3.5" />
-                            Lịch sử
-                          </Button>
-                        )}
-                        {canUpdate && (
-                          <Button type="button" size="sm" variant="outline" onClick={() => openRevise(q)} className="gap-1.5">
-                            <Pencil className="size-3.5" />
-                            Sửa (Tạo phiên bản mới)
-                          </Button>
-                        )}
-                        {onPick && (
+                  <article key={q.id} className={questionsView ? styles.bankQuestion : refined ? styles.questionArticle : "space-y-3 rounded-xl border p-3.5"}>
+                    {questionsView ? (
+                      <div className={styles.bankQuestionRow}>
+                        <div className="min-w-0">
+                          <div className="mb-1 flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-muted-foreground" title={q.id}>
+                              {q.displayNo == null ? q.id.slice(0, 8) : `Câu ${q.displayNo}`}
+                            </span>
+                            <Badge variant="secondary" className={q.status === "PUBLISHED" ? styles.publishedBadge : undefined}>{adminStatusLabel(q.status)}</Badge>
+                            {q.questionVersion && <Badge variant="outline">V{q.questionVersion}</Badge>}
+                            {q.isCritical && <Badge variant="outline" className={styles.criticalBadge}>Điểm liệt</Badge>}
+                          </div>
+                          <p className="line-clamp-2 font-medium leading-snug">{q.content}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <Button
                             type="button"
                             size="sm"
-                            disabled={isPicking || excluded.has(q.id) || (Boolean(selectionBankVersion) && selectionBankVersion !== bankVersion)}
-                            onClick={() => {
-                              if (!excluded.has(q.id)) onPick(q);
-                            }}
+                            variant="ghost"
+                            aria-expanded={expandedQuestionId === q.id}
+                            aria-controls={`bank-question-${q.id}`}
+                            onClick={() => setExpandedQuestionId(expandedQuestionId === q.id ? null : q.id)}
                           >
-                            {excluded.has(q.id) ? "Đã chọn" : "Chọn câu này"}
+                            {expandedQuestionId === q.id ? "Thu gọn" : "Xem chi tiết"}
+                            <ChevronDown className={expandedQuestionId === q.id ? "rotate-180" : undefined} aria-hidden="true" />
                           </Button>
-                        )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button type="button" size="icon-sm" variant="ghost" aria-label={`Thao tác câu hỏi ${q.displayNo ?? q.id.slice(0, 8)}`}>
+                                <Ellipsis aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-max">
+                              <DropdownMenuItem onSelect={() => void openHistory(q.id)}><History />Lịch sử</DropdownMenuItem>
+                              {canUpdate && <DropdownMenuItem onSelect={() => openRevise(q)}><Pencil />Sửa · Tạo phiên bản mới</DropdownMenuItem>}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </div>
-                    </div>
-                    <p className={refined ? styles.questionContent : "text-sm font-medium leading-relaxed"}>{q.content}</p>
-                    {q.mediaFileIds.map((id) => (
-                      <MediaImage key={id} src={id} alt="Minh họa câu hỏi" className="mx-auto max-h-56 max-w-full rounded-lg border object-contain" />
-                    ))}
-                    <div className={refined ? styles.optionsGrid : "grid gap-2"}>
-                      {q.options.map((o, i) => (
-                        <p
-                          key={o.id}
-                          className={
-                            refined
-                              ? `${styles.optionItem} ${o.isCorrect ? styles.optionCorrect : ""}`
-                              : `rounded-lg border px-3 py-2 text-sm ${
-                                  o.isCorrect ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "bg-muted/20"
-                                }`
-                          }
-                        >
-                          <strong>{String.fromCharCode(65 + i)}. </strong>
-                          {o.text}
-                          {o.isCorrect ? " ✓" : ""}
-                        </p>
-                      ))}
-                    </div>
-                    {q.explanation && (
-                      <p className="rounded-lg bg-primary/5 p-3 text-sm">
-                        <strong>Giải thích: </strong>
-                        {q.explanation}
-                      </p>
+                    ) : (
+                      <div className={refined ? styles.questionMeta : "flex flex-wrap items-center justify-between gap-2"}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant="outline"
+                            className={
+                              q.status === "PUBLISHED"
+                                ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46]"
+                                : "border-[#dce2ee] bg-[#f8f9fc] text-[#475569]"
+                            }
+                          >
+                            {adminStatusLabel(q.status)}
+                          </Badge>
+                          {q.questionVersion && (
+                            <Badge variant="outline" className="border-[#dce5ff] bg-[#eef3ff] font-semibold text-[#0758d9]">
+                              Phiên bản câu: V{q.questionVersion}
+                            </Badge>
+                          )}
+                          {q.isCritical && (
+                            <Badge variant="outline" className="border-[#fde68a] bg-[#fffbeb] font-semibold text-[#92400e]">
+                              Điểm liệt
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="ml-auto flex flex-wrap items-center gap-2">
+                          {!onPick && !compact && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => void openHistory(q.id)} className="gap-1.5">
+                              <History className="size-3.5" />
+                              Lịch sử
+                            </Button>
+                          )}
+                          {canUpdate && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => openRevise(q)} className="gap-1.5">
+                              <Pencil className="size-3.5" />
+                              Sửa (Tạo phiên bản mới)
+                            </Button>
+                          )}
+                          {onPick && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={isPicking || excluded.has(q.id) || (Boolean(selectionBankVersion) && selectionBankVersion !== bankVersion)}
+                              onClick={() => {
+                                if (!excluded.has(q.id)) onPick(q);
+                              }}
+                            >
+                              {excluded.has(q.id) ? "Đã chọn" : "Chọn câu này"}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     )}
+                    <div id={questionsView ? `bank-question-${q.id}` : undefined} hidden={questionsView && expandedQuestionId !== q.id} className={questionsView ? styles.bankQuestionDetail : "space-y-3"}>
+                      {(!questionsView || expandedQuestionId === q.id) && <>
+                        <p className={refined ? styles.questionContent : "text-sm font-medium leading-relaxed"}>{q.content}</p>
+                        {q.mediaFileIds.map((id) => (
+                          <MediaImage key={id} src={id} alt="Minh họa câu hỏi" className="mx-auto max-h-56 max-w-full rounded-lg border object-contain" />
+                        ))}
+                        <div className={refined ? styles.optionsGrid : "grid gap-2"}>
+                          {q.options.map((o, i) => (
+                            <p
+                              key={o.id}
+                              className={
+                                refined
+                                  ? `${styles.optionItem} ${o.isCorrect ? styles.optionCorrect : ""}`
+                                  : `rounded-lg border px-3 py-2 text-sm ${
+                                      o.isCorrect ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "bg-muted/20"
+                                    }`
+                              }
+                            >
+                              <strong>{String.fromCharCode(65 + i)}. </strong>
+                              {o.text}
+                              {o.isCorrect && <span className="ml-2 font-semibold">✓ Đáp án đúng</span>}
+                            </p>
+                          ))}
+                        </div>
+                        {q.explanation && (
+                          <p className="rounded-lg bg-primary/5 p-3 text-sm">
+                            <strong>Giải thích: </strong>
+                            {q.explanation}
+                          </p>
+                        )}
+                      </>}
+                    </div>
                   </article>
                 ))
               )}
 
               {totalPages > 0 && (
-                <div className="flex items-center justify-end gap-3">
+                <div className={questionsView ? styles.bankPager : "flex items-center justify-end gap-3"}>
                   <Button
                     type="button"
                     size="sm"
@@ -642,6 +728,7 @@ export function OfficialBankBrowser({
                     disabled={currentPage === 0 || details.isFetching}
                     onClick={() => {
                       setPage(currentPage - 1);
+                      setExpandedQuestionId(null);
                       setSearch("");
                     }}
                     aria-label="Trang câu hỏi trước"
@@ -658,6 +745,7 @@ export function OfficialBankBrowser({
                     disabled={currentPage + 1 >= totalPages || details.isFetching}
                     onClick={() => {
                       setPage(currentPage + 1);
+                      setExpandedQuestionId(null);
                       setSearch("");
                     }}
                     aria-label="Trang câu hỏi tiếp theo"
