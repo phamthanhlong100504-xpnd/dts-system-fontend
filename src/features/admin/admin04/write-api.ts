@@ -13,9 +13,9 @@ function license(value:string){const s=value.trim().toUpperCase();if(!/^[A-Z][A-
 function idsList(list:number[],label:string){if(!Array.isArray(list)||list.length<1||list.length>200||new Set(list).size!==list.length||list.some(n=>!Number.isSafeInteger(n)||n<1))throw Error(`${label} phải có 1–200 câu không trùng lặp.`);return [...list]}
 function checkedDetail(v:unknown,id?:string){const d=presetDetail(v);if(id&&d.metadata.id.toLowerCase()!==id.toLowerCase())throw Error('BE04 trả sai bộ đề.');return d}
 
-export async function createPreset(actorId:string,request:{code:string;title:string;licenseClass:string;displayOrder:number;durationMinutes?:number}):Promise<PresetDetail>{
+export async function createPreset(actorId:string,request:{title:string;licenseClass:string;durationMinutes?:number}):Promise<PresetDetail>{
   const verify=actor(actorId);
-  const data=await practiceApi.post<unknown>(root,{code:text(request.code,'code',32),title:text(request.title,'title',200),licenseClass:license(request.licenseClass),displayOrder:display(request.displayOrder),durationMinutes:request.durationMinutes});
+  const data=await practiceApi.post<unknown>(root,{title:text(request.title,'title',200),licenseClass:license(request.licenseClass),durationMinutes:request.durationMinutes});
   verify();
   const d=checkedDetail(data);
   if(d.metadata.status!=='DRAFT')throw Error('BE04 không trả bản nháp mới.');

@@ -11,6 +11,152 @@
 }
 .page :global(h1) { font-size: 22px; line-height: 1.4; font-weight: 700; letter-spacing: -.02em; }
 .page :global(h2) { line-height: 1.45; }
+
+.page.createPage {
+  max-width: 740px;
+  gap: 14px;
+}
+
+.backLink {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.backLink:hover { color: var(--primary); }
+.backLink svg { width: 16px; height: 16px; }
+
+.createForm,
+.detailHeading {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 3px 16px rgb(15 23 42 / 5%);
+}
+.createHeading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(16px, 4vw, 26px);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--primary) 5%, var(--card));
+  border-radius: 17px 17px 0 0;
+}
+.headingIcon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--primary);
+}
+.headingIcon svg { width: 21px; height: 21px; }
+.createFields {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding: clamp(16px, 4vw, 26px);
+}
+.createFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px clamp(16px, 4vw, 26px);
+  border-top: 1px solid var(--border);
+}
+.createFooter button,
+.listFilters button { min-height: 44px; }
+
+.detailFlow { display: grid; min-width: 0; gap: 14px; }
+.detailFlow > * { min-width: 0; }
+.detailHeading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(16px, 4vw, 24px);
+}
+.questionWorkspace {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+.selectedQuestions {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted) 50%, var(--card));
+}
+.questionList {
+  display: grid;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.questionList > div { min-width: 0; background: var(--card); }
+
+@container admin-theory (min-width: 820px) {
+  .questionWorkspace { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+}
+
+.disclosure {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.disclosureSummary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: inherit;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+  list-style: none;
+}
+.disclosureSummary::-webkit-details-marker { display: none; }
+.disclosureSummary:hover { background: var(--muted); }
+.disclosureSummary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.disclosureSummary svg { width: 16px; height: 16px; flex: none; }
+.disclosureSummary svg:last-child { margin-inline-start: auto; }
+details[open] > .disclosureSummary svg:last-child { transform: rotate(180deg); }
+.disclosure[open] > .disclosureSummary { margin-bottom: 8px; }
+
+.listFilterPanel { display: grid; gap: 8px; }
+.listFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.listFilters label { min-width: 0; flex: 1 1 135px; }
+.listFilters label:first-child { flex: 3 1 215px; }
+.advancedFilters { justify-self: start; min-width: 0; max-width: 100%; }
+.advancedFilters .disclosureSummary { padding-inline: 4px 10px; }
+.advancedFilters label { width: min(100%, 290px); padding: 4px; }
+
+@media (max-width: 560px) {
+  .createFields { grid-template-columns: minmax(0, 1fr); }
+  .createFooter > button,
+  .listFilters > * { width: 100%; }
+  .listFilters label,
+  .listFilters label:first-child { flex-basis: 100%; }
+}
+
 .page > :global(div.rounded-2xl) {
   border: 1px solid #e3e5ec;
   border-radius: 18px;

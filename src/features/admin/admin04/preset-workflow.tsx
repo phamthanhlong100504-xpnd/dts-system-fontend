@@ -4,12 +4,12 @@ import styles from './admin-exam-visual.module.css';
 import {useMemo,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {AlertTriangle,CheckCircle2,Loader2,Shuffle,Sparkles} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,ArrowRight,CheckCircle2,ChevronDown,FilePlus2,ListChecks,Loader2,Shuffle,Sparkles} from 'lucide-react';
+import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Badge} from '@/components/ui/badge';
 import {useAdminAccess} from '../foundation/admin-access-provider';
-import {AdminPageHeader} from '../foundation/components/admin-page-header';
 import {AdminPageState} from '../foundation/components/admin-page-state';
 import {useLicenseCatalog} from '@/features/license/use-license';
 import {getMatrix} from './read-api';
@@ -38,11 +38,10 @@ const editable=(status:string)=>status==='DRAFT'||status==='REJECTED';
 export function PresetCreatePage(){
  const {access,can,loading,error}=useAdminAccess();
  const router=useRouter();
+ const qc=useQueryClient();
  const catalog=useLicenseCatalog();
- const [code,setCode]=useState('');
  const [title,setTitle]=useState('');
  const [license,setLicense]=useState('');
- const [order,setOrder]=useState('1');
  const [duration,setDuration]=useState('19');
  const [busy,setBusy]=useState(false);
  const [failure,setFailure]=useState('');
@@ -50,49 +49,70 @@ export function PresetCreatePage(){
 
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
-  if(!granted||busy||!access)return;
+  if(!granted||busy||!access||!title.trim()||!license)return;
   setFailure('');
   setBusy(true);
   try{
-   const parsedDuration=Number(duration);
    const created=await createPreset(access.actorId,{
-    code,
     title,
     licenseClass:license,
-    displayOrder:Number(order),
-    durationMinutes:Number.isFinite(parsedDuration)&&parsedDuration>=1?parsedDuration:undefined,
+    durationMinutes:Number(duration),
    });
+   await qc.invalidateQueries({queryKey:['admin','admin04','practice','active',access.actorId]});
    router.push(`/admin/practice-exam-sets/${encodeURIComponent(created.metadata.id)}`);
   }catch(err){
    setFailure(errorText(err));
-  }finally{
    setBusy(false);
   }
  }
 
- return <div className={styles.page}>
-  <AdminPageHeader title="Tạo bộ đề luyện tập" description="Tạo bản nháp bộ đề trực tiếp bên Practice, sau đó chọn câu hỏi theo chương hoặc bốc ngẫu nhiên." actions={<Button asChild variant="outline"><Link href="/admin/practice-exam-sets">Quay lại danh sách</Link></Button>}/>
-  {loading?<AdminPageState state="loading"/>:!granted?<AdminPageState state="forbidden" description="Bạn không có quyền tạo bộ đề luyện tập."/>:<form onSubmit={e=>void submit(e)} className="space-y-4 rounded-2xl border bg-card p-6">
-   <div className="grid gap-4 md:grid-cols-2">
-    <label className="space-y-2 text-sm"><span className="font-medium">Mã bộ đề (tối đa 32 ký tự)</span><Input required maxLength={32} value={code} onChange={e=>setCode(e.target.value)} placeholder="VD: DE_01"/></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">Tên bộ đề</span><Input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)} placeholder="VD: Bộ đề chuẩn hạng A — Số 1"/></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">Hạng GPLX</span><select required value={license} onChange={e=>{const next=e.target.value;setLicense(next);const matched=catalog.data?.find(l=>l.code===next);if(matched?.durationMinutes)setDuration(String(matched.durationMinutes));}} className="h-10 w-full rounded-lg border border-[#dce2ee] bg-background px-3"><option value="">Chọn hạng</option>{catalog.data?.map(l=><option key={l.code} value={l.code}>{l.code} — {l.title}</option>)}</select></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">Thời gian làm bài (phút)</span><Input type="number" min={1} max={300} required value={duration} onChange={e=>setDuration(e.target.value)}/></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">Thứ tự hiển thị</span><Input type="number" min={1} max={1000000} required value={order} onChange={e=>setOrder(e.target.value)}/></label>
-   </div>
-   {failure&&<p role="alert" className="text-sm text-destructive">{failure}</p>}
-   <Button type="submit" disabled={busy||!license||!code.trim()||!title.trim()}>{busy?'Đang tạo...':'Tạo bản nháp & Tiếp tục soạn câu hỏi'}</Button>
+ return <div className={`${styles.page} ${styles.createPage}`}>
+  <Link href="/admin/practice-exam-sets" className={styles.backLink}><ArrowLeft aria-hidden="true" /> Bộ đề luyện tập</Link>
+  {loading?<AdminPageState state="loading"/>:!granted?<AdminPageState state="forbidden" description="Bạn không có quyền tạo bộ đề luyện tập."/>:<form onSubmit={e=>void submit(e)} className={styles.createForm}>
+   <header className={styles.createHeading}>
+    <span className={styles.headingIcon}><FilePlus2 aria-hidden="true" /></span>
+    <div>
+     <h1>Tạo bộ đề luyện tập</h1>
+     <p className="mt-1 text-sm text-muted-foreground">Nhập thông tin bộ đề rồi tiếp tục chọn câu hỏi.</p>
+    </div>
+   </header>
+   <fieldset disabled={busy} className={styles.createFields}>
+    <label className="col-span-full grid gap-1.5 font-medium">Tên bộ đề
+     <Input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Ví dụ: Bộ đề luyện tập hạng A1"/>
+    </label>
+    <label className="grid gap-1.5 font-medium">Hạng GPLX
+     <select required disabled={catalog.isPending||catalog.isError} value={license} onChange={e=>{
+      const next=e.target.value;
+      setLicense(next);
+      const suggested=catalog.data?.find(l=>l.code===next)?.durationMinutes;
+      if(suggested)setDuration(String(suggested));
+     }} className="w-full rounded-lg border bg-background px-3">
+      <option value="">{catalog.isPending?'Đang tải hạng GPLX…':'Chọn hạng GPLX'}</option>
+      {catalog.data?.map(l=><option key={l.code} value={l.code}>{l.code} · {l.title}</option>)}
+     </select>
+    </label>
+    <label className="grid gap-1.5 font-medium">Thời gian làm bài (phút)
+     <Input type="number" min={1} max={300} required value={duration} onChange={e=>setDuration(e.target.value)}/>
+    </label>
+    {catalog.isError&&<div className="col-span-full flex flex-wrap items-center gap-2 text-sm text-destructive" role="alert">
+     Không tải được danh sách hạng GPLX. <Button type="button" variant="outline" size="sm" disabled={catalog.isFetching} onClick={()=>void catalog.refetch()}>Thử lại</Button>
+    </div>}
+    {failure&&<p role="alert" className="col-span-full rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{failure}</p>}
+   </fieldset>
+   <footer className={styles.createFooter}>
+    <Button type="submit" disabled={busy||!license||!title.trim()}>
+     {busy?<><Loader2 className="animate-spin" aria-hidden="true" /> Đang tạo…</>:<>Tạo bản nháp <ArrowRight aria-hidden="true" /></>}
+    </Button>
+   </footer>
   </form>}
  </div>;
 }
 
-export function PresetWorkflow({value}:{value:PresetDetail}){
- const item=value.metadata;
- const resetKey=JSON.stringify([item.id,item.code,item.title,item.displayOrder,item.durationMinutes,item.totalQuestions,item.status,item.hasMissingQuestions,value.questionItems.map(q=>q.questionId)]);
- return <PresetWorkflowContent key={resetKey} value={value}/>;
+export function PresetWorkflow({value,statusLabel}:{value:PresetDetail;statusLabel:string}){
+ return <PresetWorkflowContent key={value.metadata.id} value={value} statusLabel={statusLabel}/>;
 }
 
-function PresetWorkflowContent({value}:{value:PresetDetail}){
+function PresetWorkflowContent({value,statusLabel}:{value:PresetDetail;statusLabel:string}){
  const {access,can,error,loading}=useAdminAccess();
  const router=useRouter();
  const qc=useQueryClient();
@@ -103,11 +123,20 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
  const permitted=Boolean(access&&!error&&can(resource,'read'));
 
  const initialSelected=useMemo(()=>value.questionItems.length>0?value.questionItems.map(q=>q.questionId):value.sourceQuestionIds,[value.questionItems,value.sourceQuestionIds]);
- const [code,setCode]=useState(item.code);
- const [title,setTitle]=useState(item.title);
- const [order,setOrder]=useState(String(item.displayOrder??1));
- const [duration,setDuration]=useState(String(item.durationMinutes));
- const [selected,setSelected]=useState<number[]>(initialSelected);
+ const [fields,setFields]=useState<Partial<Record<'code'|'title'|'order'|'duration',string>>>({});
+ const {code=item.code,title=item.title,order=String(item.displayOrder??1),duration=String(item.durationMinutes)}=fields;
+ const [selection,setSelection]=useState<number[]|null>(null);
+ const [addedQuestions,setAddedQuestions]=useState<Record<number,SelectableQuestion>>({});
+ const selected=selection??initialSelected;
+
+ function setField(field:keyof typeof fields,value:string){
+  setFields(current=>({...current,[field]:value}));
+ }
+
+ function updateSelection(update:(current:number[])=>number[]){
+  setSelection(current=>update(current??initialSelected));
+  setValidation(null);
+ }
 
  // Random per-chapter state
  const [chapterCounts,setChapterCounts]=useState<Record<string,number>>({});
@@ -134,14 +163,12 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
 
  const [validation,setValidation]=useState<Validation|null>(null);
  const [busy,setBusy]=useState('');
- const [failure,setFailure]=useState('');
- const [success,setSuccess]=useState('');
  const [confirmation,setConfirmation]=useState('');
  const [questionChapterFilter,setQuestionChapterFilter]=useState('');
  const [questionSearch,setQuestionSearch]=useState('');
 
  const versions=useQuery({queryKey:['admin','admin04','preset-versions',who,item.logicalSetId],queryFn:({signal})=>getPresetVersions(who,item.logicalSetId,signal),enabled:permitted,retry:false});
- const matrix=useQuery({queryKey:['admin','admin04','preset-matrix',who,item.licenseClass],queryFn:({signal})=>getMatrix(who,item.licenseClass,signal),enabled:permitted,retry:false});
+ const matrix=useQuery({queryKey:['admin','admin04','preset-matrix',who,item.licenseClass],queryFn:({signal})=>getMatrix(who,item.licenseClass,signal),enabled:permitted&&isDraft,retry:false});
  const builderChapters=useQuery({queryKey:['admin','admin04','builder-chapters',who,item.licenseClass],queryFn:({signal})=>getBuilderChapters(who,item.licenseClass,signal),enabled:permitted&&(isDraft||item.hasMissingQuestions||Boolean(pickingForOldId)),retry:false});
 
  const activeChapterObj=useMemo(()=>(builderChapters.data??[]).find(c=>c.key===selectedChapterKey)??null,[builderChapters.data,selectedChapterKey]);
@@ -179,10 +206,14 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
 
  async function perform(label:string,fn:()=>Promise<unknown>,redirect=false){
   if(!access||busy)return;
-  setBusy(label);setFailure('');setSuccess('');
+  setBusy(label);
   try{
    const result=await fn();
-   setSuccess(`${label} thành công.`);
+   if(result&&typeof result==='object'&&'metadata' in result){
+    const detail=result as PresetDetail;
+    qc.setQueryData(['admin','admin04','practice-detail',who,detail.metadata.id],detail);
+   }
+   toast.success(`${label} thành công.`);
    await Promise.all([
     qc.invalidateQueries({queryKey:['admin','admin04','practice']}),
     qc.invalidateQueries({queryKey:['admin','admin04','affected-presets']}),
@@ -201,7 +232,7 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
     }
    }
   }catch(e){
-   setFailure(errorText(e));
+   toast.error(errorText(e));
   }finally{
    setBusy('');
   }
@@ -231,49 +262,39 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
     selectAll:Boolean(chapterAll[ch.key])
    }));
   if(chapters.length===0){
-   setFailure('Hãy nhập số lượng câu hoặc chọn ít nhất 1 chương để bốc ngẫu nhiên.');
+   toast.error('Hãy nhập số lượng câu hoặc chọn ít nhất một chương.');
    return;
   }
-  const parsedDur=Number(duration);
-  void perform('Bốc ngẫu nhiên theo chương',()=>pickRandomPresetQuestions(who,id,{
-   chapters,
-   replaceExisting:replaceOnRandom,
-   durationMinutes:Number.isFinite(parsedDur)&&parsedDur>=1?parsedDur:undefined,
-  }));
+  if(changedQuestions&&!window.confirm('Bốc câu sẽ bỏ các thay đổi câu hỏi chưa lưu. Bạn muốn tiếp tục?'))return;
+  void perform('Bốc câu theo chương',async()=>{
+   const detail=await pickRandomPresetQuestions(who,id,{
+    chapters,
+    replaceExisting:replaceOnRandom,
+   });
+   setSelection(null);
+   setAddedQuestions({});
+   setValidation(null);
+   return detail;
+  });
  };
 
  if(!permitted)return <AdminPageState state="forbidden"/>;
 
- return <div className="space-y-6">
-  <section className="space-y-3 rounded-2xl border bg-card p-5">
-   <div className="flex flex-wrap items-center justify-between gap-2">
-    <h2 className="text-lg font-semibold">Tất cả các phiên bản của đề thi ({sortedVersions.length || item.versionNumbers.length})</h2>
-    <span className="text-xs text-muted-foreground">Phiên bản đánh số tăng dần: 1, 2, 3... · Chỉ chỉnh sửa trên phiên bản mới nhất</span>
-   </div>
-   {versions.isPending?<p>Đang tải danh sách phiên bản...</p>:versions.isError?<p role="alert" className="text-destructive">{errorText(versions.error)}</p>:!sortedVersions.length?<p>Chưa có bản phát hành nào.</p>:<div className="flex flex-wrap gap-2">{sortedVersions.map(v=>{
-    const isLatest=latestVersion?v.versionNumber===latestVersion.versionNumber:false;
-    const statusText=({DRAFT:'Bản nháp',PUBLISHED:'Đã công bố',ARCHIVED:'Đã lưu trữ · Chỉ xem'} as Record<string,string>)[v.status]??v.status;
-    return <Link key={v.id} href={`/admin/practice-exam-sets/${encodeURIComponent(v.id)}`} className={`rounded-lg border px-3 py-2 text-sm ${v.id===id?'border-primary bg-primary/10 font-semibold':''}`}>Phiên bản {v.versionNumber} · {statusText}{v.active?' · Đang áp dụng':''}{isLatest?' · Mới nhất':''}{v.status!=='ARCHIVED'&&v.hasMissingQuestions?' · Cần cập nhật câu':''}</Link>;
-   })}</div>}
-   {isArchived?(
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 p-3.5 text-sm">
-     <span>
-      Phiên bản <strong>{item.versionNumber}</strong> đã lưu trữ (<strong>Chỉ xem</strong>). Mọi chỉnh sửa hoặc nâng cấp phải thực hiện trên phiên bản mới nhất.
-     </span>
-     {latestTargetId&&latestTargetId!==id&&(
-      <Button asChild size="sm" variant="default">
-       <Link href={`/admin/practice-exam-sets/${encodeURIComponent(latestTargetId)}`}>Mở phiên bản mới nhất (Phiên bản {latestTargetNum})</Link>
-      </Button>
-     )}
+ return <div className={styles.detailFlow} aria-busy={Boolean(busy)}>
+  <Link href="/admin/practice-exam-sets" className={styles.backLink}><ArrowLeft aria-hidden="true" /> Bộ đề luyện tập</Link>
+  <header className={styles.detailHeading}>
+   <div className="min-w-0 space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
+     <Badge variant={item.status==='PUBLISHED'?'default':'secondary'}>{statusLabel}</Badge>
+     <span className="text-sm text-muted-foreground">Phiên bản {item.versionNumber} · Hạng {item.licenseClass}</span>
     </div>
-   ):existingDraft&&existingDraft.id!==id?(
-    <Button asChild variant="outline">
-     <Link href={`/admin/practice-exam-sets/${encodeURIComponent(existingDraft.id)}`}>Mở bản nháp mới nhất (Phiên bản {existingDraft.versionNumber}) để chỉnh sửa</Link>
-    </Button>
-   ):write('create')&&item.status==='PUBLISHED'&&isLatestVersion?(
-    <Button variant="outline" disabled={Boolean(busy)} onClick={()=>{if(!window.confirm(`Tạo bản nháp mới (Phiên bản ${item.versionNumber + 1}) từ phiên bản mới nhất này? Bản đang áp dụng không bị thay đổi.`))return;void perform('Sao chép thành bản nháp mới',()=>clonePreset(who,id),true);}}>Sao chép thành bản nháp mới (tạo phiên bản {item.versionNumber + 1})</Button>
-   ):null}
-  </section>
+    <h1 className="break-words text-2xl font-bold tracking-tight">{item.title}</h1>
+    <p className="text-sm text-muted-foreground">{isDraft?value.questionItems.length:item.totalQuestions} câu · {item.durationMinutes} phút</p>
+   </div>
+   {isArchived&&latestTargetId&&latestTargetId!==id?<Button asChild variant="outline"><Link href={"/admin/practice-exam-sets/"+encodeURIComponent(latestTargetId)}>Mở phiên bản mới nhất (phiên bản {latestTargetNum})</Link></Button>
+    :existingDraft&&existingDraft.id!==id?<Button asChild><Link href={"/admin/practice-exam-sets/"+encodeURIComponent(existingDraft.id)}>Mở bản nháp</Link></Button>
+    :write('create')&&item.status==='PUBLISHED'&&isLatestVersion&&!versions.isPending&&<Button disabled={Boolean(busy)} onClick={()=>{if(window.confirm("Tạo bản nháp phiên bản "+(item.versionNumber+1)+" từ bộ đề đang xem?"))void perform("Tạo bản nháp mới",()=>clonePreset(who,id),true);}}><FilePlus2 aria-hidden="true" /> Tạo bản nháp mới</Button>}
+  </header>
 
   {hasAffected && (
    <section role="alert" className="space-y-4 rounded-2xl border border-amber-300 bg-amber-50/90 p-5 text-amber-950">
@@ -376,141 +397,150 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
 
   {isDraft && (
    <>
-    <section className="space-y-4 rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
-     <h2 className="flex items-center gap-2.5 text-lg font-bold text-[#0f172a]">
-      <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
-      Thông tin bản nháp
-     </h2>
-     <div className="grid gap-3 md:grid-cols-5">
-      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Mã bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={32} value={code} onChange={e=>setCode(e.target.value)}/></label>
-      <label className="space-y-1 text-sm font-medium text-[#334155] md:col-span-2"><span>Tên bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Thời gian (phút)</span><Input type="number" min={1} max={300} disabled={!write('update')||Boolean(busy)} value={duration} onChange={e=>setDuration(e.target.value)}/></label>
-      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Thứ tự hiển thị</span><Input type="number" min={1} max={1000000} disabled={!write('update')||Boolean(busy)} value={order} onChange={e=>setOrder(e.target.value)}/></label>
-     </div>
-     <Button className="bg-[#0758d9] text-white hover:bg-[#064fc3]" disabled={!write('update')||Boolean(busy)||!edited||!(Number(duration)>=1&&Number(duration)<=300)} onClick={()=>void perform('Lưu thông tin',()=>editPreset(who,id,{expectedRevision:item.revision,code,title,displayOrder:Number(order)||1,durationMinutes:Number(duration)}))}>Lưu thay đổi thông tin</Button>
-    </section>
-
-    <section className="space-y-4 rounded-2xl border bg-card p-5">
-     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-       <h2 className="text-lg font-semibold">Bốc ngẫu nhiên câu hỏi theo chương (Dữ liệu đồng bộ từ ngân hàng)</h2>
-       <p className="text-sm text-muted-foreground">Chọn số lượng câu muốn lấy ở từng chương hoặc chọn hàng loạt toàn bộ chương, sau đó tinh chỉnh bên dưới.</p>
-      </div>
-      {matrix.data && (
-       <Button type="button" size="sm" variant="outline" onClick={fillFromMatrix} className="gap-1.5">
-        <Sparkles className="size-4" /> Điền gợi ý theo chuẩn hạng {item.licenseClass}
-       </Button>
-      )}
-     </div>
-
-     {builderChapters.isPending ? <p className="text-sm">Đang tải danh sách chương đã đồng bộ...</p> : builderChapters.isError ? <p role="alert" className="text-sm text-destructive">{errorText(builderChapters.error)}</p> : (
-      <div className="space-y-3">
-       <div className="grid gap-2.5 md:grid-cols-2">
-        {(builderChapters.data??[]).map((ch:BuilderChapter)=>(
-         <div key={ch.key} className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
-          <div className="min-w-0">
-           <p className="font-semibold">{ch.chapterTitle}</p>
-           <p className="text-xs text-muted-foreground">Khả dụng: {ch.availableCount} câu ({ch.criticalCount} điểm liệt)</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-           <label className="flex items-center gap-1 text-xs">
-            <input type="checkbox" checked={Boolean(chapterAll[ch.key])} onChange={e=>setChapterAll(prev=>({...prev,[ch.key]:e.target.checked}))} />
-            Tất cả
-           </label>
-           <Input
-            type="number"
-            min={0}
-            max={ch.availableCount}
-            disabled={!write('update')||Boolean(chapterAll[ch.key])}
-            value={chapterAll[ch.key]?ch.availableCount:(chapterCounts[ch.key]??0)}
-            onChange={e=>setChapterCounts(prev=>({...prev,[ch.key]:Math.max(0,Number(e.target.value)||0)}))}
-            className="h-8 w-20 text-right"
-           />
-          </div>
-         </div>
-        ))}
-       </div>
-       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm">
-         <input type="checkbox" checked={replaceOnRandom} onChange={e=>setReplaceOnRandom(e.target.checked)} />
-         Thay thế toàn bộ danh sách câu hiện tại của bản nháp
-        </label>
-        <Button type="button" disabled={!write('update')||Boolean(busy)} onClick={handlePickRandom} className="gap-2">
-         {busy==='Bốc ngẫu nhiên theo chương'?<Loader2 className="size-4 animate-spin"/>:<Shuffle className="size-4"/>}
-         Bốc ngẫu nhiên vào bộ đề
-        </Button>
-       </div>
-      </div>
-     )}
-    </section>
-
     <section className="space-y-4 rounded-2xl border bg-card p-5">
      <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
-       <h2 className="text-lg font-semibold">Biên soạn &amp; Sắp xếp câu hỏi thủ công</h2>
-       <p className="text-sm text-muted-foreground">Đã chọn <strong>{selected.length}</strong> câu (tổng số câu của đề tự động cập nhật theo danh sách này).</p>
+       <h2 className="flex items-center gap-2 text-lg font-semibold"><ListChecks className="size-5 text-primary" aria-hidden="true" /> Soạn câu hỏi</h2>
+       <p className="mt-1 text-sm text-muted-foreground">Đã chọn <strong>{selected.length}</strong> câu{changedQuestions?" · Chưa lưu":""}</p>
       </div>
+      <Button disabled={!write('update')||Boolean(busy)||!changedQuestions||selected.length===0} onClick={()=>void perform('Lưu danh sách câu',async()=>{
+       const detail=await savePresetQuestions(who,id,item.revision,selected,true);
+       setSelection(null);
+       setAddedQuestions({});
+       return detail;
+      })}>
+       {busy==='Lưu danh sách câu'&&<Loader2 className="animate-spin" aria-hidden="true" />}
+       Lưu danh sách câu hỏi
+      </Button>
      </div>
-     <form className="grid gap-3 sm:grid-cols-4" onSubmit={e=>{e.preventDefault();setQuerySearch(search.trim());setOffset(0);}}>
-      <label className="text-sm">Chương
-       <select className="mt-1 h-10 w-full rounded-lg border bg-background px-2" value={selectedChapterKey} onChange={e=>{setSelectedChapterKey(e.target.value);setOffset(0);}}>
-        <option value="">Tất cả chương</option>
-        {(builderChapters.data??[]).map(c=><option value={c.key} key={c.key}>{c.chapterTitle} ({c.availableCount})</option>)}
-       </select>
-      </label>
-      <label className="text-sm sm:col-span-2">Tìm nội dung câu<Input className="mt-1" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm câu theo nội dung"/></label>
-      <Button type="submit" variant="outline" className="self-end">Tìm câu</Button>
-     </form>
-     {catalog.isPending?<p>Đang tải danh sách câu khả dụng...</p>:catalog.isError?<p role="alert" className="text-destructive">{errorText(catalog.error)}</p>:<>
-      <div className="max-h-72 space-y-2 overflow-y-auto">
-       {catalog.data?.items.map((q:SelectableQuestion)=>(
-        <div key={q.questionId} className="flex items-start justify-between gap-2 rounded-lg border p-3 text-sm">
-         <div>
-          <strong>Câu nguồn #{q.sourceQuestionId} · {q.chapterTitle||`Chương ${q.chapter}`}</strong>
-          {q.criticalForLicense?' · Điểm liệt':''}{q.hasMedia?' · Có hình minh họa':''}
-          <p className="mt-1">{q.questionText}</p>
-         </div>
-         <Button size="sm" variant="outline" disabled={!write('update')||Boolean(busy)||selectedSet.has(q.questionId)||selected.length>=200} onClick={()=>setSelected(x=>[...x,q.questionId])}>{selectedSet.has(q.questionId)?'Đã chọn':'Thêm'}</Button>
+     <details className={styles.disclosure}>
+      <summary className={styles.disclosureSummary}><Shuffle aria-hidden="true" /> Bốc câu theo chương <ChevronDown aria-hidden="true" /></summary>
+      <div className="space-y-4 px-4 pb-4">
+       <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+         <p className="text-sm text-muted-foreground">Chọn số lượng câu muốn lấy ở từng chương hoặc chọn hàng loạt toàn bộ chương, sau đó tinh chỉnh bên dưới.</p>
         </div>
-       ))}
-      </div>
-      <div className="flex justify-between text-sm">
-       <span>{catalog.data?.total??0} câu khả dụng</span>
-       <div className="flex gap-2"><Button size="sm" variant="outline" disabled={offset===0} onClick={()=>setOffset(x=>Math.max(0,x-20))}>Trước</Button><Button size="sm" variant="outline" disabled={offset+20>=(catalog.data?.total??0)} onClick={()=>setOffset(x=>x+20)}>Sau</Button></div>
-      </div>
-     </>}
+        {matrix.data && (
+         <Button type="button" size="sm" variant="outline" onClick={fillFromMatrix} className="gap-1.5">
+          <Sparkles className="size-4" /> Điền gợi ý theo chuẩn hạng {item.licenseClass}
+         </Button>
+        )}
+       </div>
 
-     <h3 className="font-semibold">Danh sách câu trong đề ({selected.length} câu)</h3>
-     <div className="grid gap-2 md:grid-cols-2">
-      {selected.map((qId,i)=>{
-       const info=itemInfoMap.get(qId);
-       const cat=catalogById.get(qId);
-       const labelNum=info?.sourceQuestionId??cat?.sourceQuestionId??qId;
-       const text=info?.questionText??cat?.questionText;
-       return (
-        <div key={qId} className="flex items-center gap-2 rounded-lg border p-2 text-sm">
-         <span className="min-w-0 grow">
-          <strong>#{i+1} · Câu #{labelNum}</strong>
-          {(info?.criticalForLicense||cat?.criticalForLicense)?' · Điểm liệt':''}
-          {text?<span className="block truncate text-xs text-muted-foreground">{text}</span>:null}
-         </span>
-         <Button size="sm" variant="outline" disabled={!write('update')||i===0||Boolean(busy)} onClick={()=>setSelected(x=>{const next=[...x];[next[i],next[i-1]]=[next[i-1],next[i]];return next;})}>↑</Button>
-         <Button size="sm" variant="outline" disabled={!write('update')||i===selected.length-1||Boolean(busy)} onClick={()=>setSelected(x=>{const next=[...x];[next[i],next[i+1]]=[next[i+1],next[i]];return next;})}>↓</Button>
-         <Button size="sm" variant="outline" disabled={!write('update')||Boolean(busy)} onClick={()=>setSelected(x=>x.filter(y=>y!==qId))}>Bỏ</Button>
+       {builderChapters.isPending ? <p className="text-sm">Đang tải danh sách chương đã đồng bộ...</p> : builderChapters.isError ? <p role="alert" className="text-sm text-destructive">{errorText(builderChapters.error)}</p> : (
+        <div className="space-y-3">
+         <div className="grid gap-2.5 md:grid-cols-2">
+          {(builderChapters.data??[]).map((ch:BuilderChapter)=>(
+           <div key={ch.key} className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
+            <div className="min-w-0">
+             <p className="font-semibold">{ch.chapterTitle}</p>
+             <p className="text-xs text-muted-foreground">Khả dụng: {ch.availableCount} câu ({ch.criticalCount} điểm liệt)</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+             <label className="flex items-center gap-1 text-xs">
+              <input type="checkbox" aria-label={`Lấy tất cả câu của ${ch.chapterTitle}`} disabled={!write('update')||Boolean(busy)} checked={Boolean(chapterAll[ch.key])} onChange={e=>setChapterAll(prev=>({...prev,[ch.key]:e.target.checked}))} />
+              Tất cả
+             </label>
+             <Input
+              type="number"
+              aria-label={ch.chapterTitle + " — Số câu"}
+              min={0}
+              max={ch.availableCount}
+              disabled={!write('update')||Boolean(busy)||Boolean(chapterAll[ch.key])}
+              value={chapterAll[ch.key]?ch.availableCount:(chapterCounts[ch.key]??0)}
+              onChange={e=>setChapterCounts(prev=>({...prev,[ch.key]:Math.max(0,Number(e.target.value)||0)}))}
+              className="h-8 w-20 text-right"
+             />
+            </div>
+           </div>
+          ))}
+         </div>
+         <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="flex items-center gap-2 text-sm">
+           <input type="checkbox" checked={replaceOnRandom} onChange={e=>setReplaceOnRandom(e.target.checked)} />
+           Thay thế toàn bộ danh sách câu hiện tại của bản nháp
+          </label>
+          <Button type="button" disabled={!write('update')||Boolean(busy)} onClick={handlePickRandom} className="gap-2">
+           {busy==='Bốc câu theo chương'?<Loader2 className="size-4 animate-spin"/>:<Shuffle className="size-4"/>}
+           Bốc câu vào bộ đề
+          </Button>
+         </div>
         </div>
-       );
-      })}
+       )}
+      </div>
+     </details>
+
+     <div className={styles.questionWorkspace}>
+      <div className="min-w-0 space-y-3">
+       <h3 className="font-semibold">Ngân hàng câu hỏi</h3>
+       <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]" onSubmit={e=>{e.preventDefault();setQuerySearch(search.trim());setOffset(0);}}>
+        <label className="text-sm">Chương
+         <select className="mt-1 h-10 w-full rounded-lg border bg-background px-2" value={selectedChapterKey} onChange={e=>{setSelectedChapterKey(e.target.value);setOffset(0);}}>
+          <option value="">Tất cả chương</option>
+          {(builderChapters.data??[]).map(c=><option value={c.key} key={c.key}>{c.chapterTitle} ({c.availableCount})</option>)}
+         </select>
+        </label>
+        <label className="text-sm">Nội dung câu hỏi<Input className="mt-1" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm theo nội dung"/></label>
+        <Button type="submit" variant="outline" className="self-end">Tìm câu</Button>
+       </form>
+       {catalog.isPending?<p>Đang tải danh sách câu khả dụng...</p>:catalog.isError?<p role="alert" className="text-destructive">{errorText(catalog.error)}</p>:<>
+        {(catalog.data?.items.length??0)===0&&<p className="text-sm text-muted-foreground">Không có câu hỏi phù hợp.</p>}
+        <div className={styles.questionList}>
+         {catalog.data?.items.map((q:SelectableQuestion)=>(
+          <div key={q.questionId} className="flex items-start justify-between gap-2 rounded-lg border p-3 text-sm">
+           <div>
+            <strong>Câu nguồn #{q.sourceQuestionId} · {q.chapterTitle||`Chương ${q.chapter}`}</strong>
+            {q.criticalForLicense?' · Điểm liệt':''}{q.hasMedia?' · Có hình minh họa':''}
+            <p className="mt-1">{q.questionText}</p>
+           </div>
+           <Button size="sm" variant="outline" disabled={!write('update')||Boolean(busy)||selectedSet.has(q.questionId)||selected.length>=200} onClick={()=>{
+            setAddedQuestions(current=>({...current,[q.questionId]:q}));
+            updateSelection(current=>[...current,q.questionId]);
+           }}>{selectedSet.has(q.questionId)?'Đã chọn':'Thêm'}</Button>
+          </div>
+         ))}
+        </div>
+        <div className="flex justify-between text-sm">
+         <span>{catalog.data?.total??0} câu khả dụng</span>
+         <div className="flex gap-2"><Button size="sm" variant="outline" disabled={offset===0} onClick={()=>setOffset(x=>Math.max(0,x-20))}>Trước</Button><Button size="sm" variant="outline" disabled={offset+20>=(catalog.data?.total??0)} onClick={()=>setOffset(x=>x+20)}>Sau</Button></div>
+        </div>
+       </>}
+
+      </div>
+      <div className={styles.selectedQuestions}>
+       <h3 className="font-semibold">Câu hỏi đã chọn</h3>
+       {selected.length===0&&<p className="text-sm text-muted-foreground">Chọn câu từ ngân hàng bên trên để bắt đầu.</p>}
+       <div className={styles.questionList}>
+        {selected.map((qId,i)=>{
+         const info=itemInfoMap.get(qId);
+         const cat=addedQuestions[qId];
+         const labelNum=info?.sourceQuestionId??cat?.sourceQuestionId??qId;
+         const text=info?.questionText??cat?.questionText;
+         return (
+          <div key={qId} className="flex items-center gap-2 rounded-lg border p-2 text-sm">
+           <span className="min-w-0 grow">
+            <strong>#{i+1} · Câu #{labelNum}</strong>
+            {(info?.criticalForLicense||cat?.criticalForLicense)?' · Điểm liệt':''}
+            {text?<span className="block truncate text-xs text-muted-foreground">{text}</span>:null}
+           </span>
+           <Button size="sm" variant="outline" aria-label={`Đưa câu ${labelNum} lên`} disabled={!write('update')||i===0||Boolean(busy)} onClick={()=>updateSelection(x=>{const next=[...x];[next[i],next[i-1]]=[next[i-1],next[i]];return next;})}>↑</Button>
+           <Button size="sm" variant="outline" aria-label={`Đưa câu ${labelNum} xuống`} disabled={!write('update')||i===selected.length-1||Boolean(busy)} onClick={()=>updateSelection(x=>{const next=[...x];[next[i],next[i+1]]=[next[i+1],next[i]];return next;})}>↓</Button>
+           <Button size="sm" variant="outline" aria-label={`Bỏ câu ${labelNum}`} disabled={!write('update')||Boolean(busy)} onClick={()=>updateSelection(x=>x.filter(y=>y!==qId))}>Bỏ</Button>
+          </div>
+         );
+        })}
+       </div>
+      </div>
      </div>
-     <Button disabled={!write('update')||Boolean(busy)||!changedQuestions||selected.length===0} onClick={()=>void perform('Lưu danh sách câu',()=>savePresetQuestions(who,id,item.revision,selected,true))}>Lưu danh sách câu hỏi</Button>
     </section>
 
     <section className="space-y-3 rounded-2xl border bg-card p-5">
-     <h2 className="text-lg font-semibold">Kiểm tra &amp; Công bố trực tiếp</h2>
-     <p className="text-sm text-muted-foreground">Kiểm tra hợp lệ hoặc công bố thẳng bộ đề lên giao diện học viên.</p>
+     <h2 className="text-lg font-semibold">Kiểm tra và công bố</h2>
+     <p className="text-sm text-muted-foreground">{changedQuestions||edited?"Lưu các thay đổi trước khi kiểm tra hoặc công bố.":"Kiểm tra bộ đề trước khi công bố cho học viên."}</p>
      <div className="flex flex-wrap gap-2">
-      <Button variant="outline" disabled={!write('update')||Boolean(busy)||changedQuestions||edited} onClick={()=>void perform('Validate',async()=>{const r=await validatePreset(who,id);setValidation(r);return r;})}>Kiểm tra bộ đề</Button>
+      <Button variant="outline" disabled={!write('update')||Boolean(busy)||changedQuestions||edited} onClick={()=>void perform('Kiểm tra bộ đề',async()=>{const r=await validatePreset(who,id);setValidation(r);return r;})}>Kiểm tra bộ đề</Button>
       {write('publish')&&!hasAffected&&(
-       <Button disabled={Boolean(busy)||changedQuestions||edited||selected.length===0} onClick={()=>{if(!window.confirm('Công bố bộ đề này cho học viên sử dụng? Các phiên bản cũ cùng mã logic sẽ tự chuyển sang Lưu trữ (vẫn giữ nguyên tiến độ lịch sử).'))return;void perform('Công bố bộ đề',()=>publishPreset(who,id));}}>Công bố bộ đề ngay</Button>
+       <Button disabled={Boolean(busy)||changedQuestions||edited||selected.length===0} onClick={()=>{if(!window.confirm('Công bố bộ đề này cho học viên sử dụng? Các phiên bản cũ cùng mã logic sẽ tự chuyển sang Lưu trữ (vẫn giữ nguyên tiến độ lịch sử).'))return;void perform('Công bố bộ đề',()=>publishPreset(who,id));}}>Công bố bộ đề</Button>
       )}
      </div>
      {validation&&<p className="text-sm" role="status">Kết quả kiểm tra: {validation.valid?'Hợp lệ':'Chưa hợp lệ'} · {validation.totalQuestions} câu · {validation.criticalQuestionCount} câu điểm liệt</p>}
@@ -520,71 +550,8 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
 
   {!isDraft && (
    <>
-    {item.status === 'PUBLISHED' && (
-     <section className="space-y-3 rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-       <div>
-        <h2 className="flex items-center gap-2.5 text-lg font-bold text-[#0f172a]">
-         <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
-         Cấu hình thời gian làm bài
-        </h2>
-        <p className="mt-1 text-sm text-[#475569]">
-         Điều chỉnh thời lượng làm bài cho các lượt thi mới (1–300 phút). Lịch sử các lượt thi trước đó vẫn giữ nguyên thời gian đã ghi nhận.
-        </p>
-       </div>
-       <div className="flex items-end gap-2.5">
-        <label className="space-y-1 text-sm font-medium text-[#334155]">
-         <span>Thời gian (phút)</span>
-         <Input
-          type="number"
-          min={1}
-          max={300}
-          className="h-10 w-32 border-[#dce2ee]"
-          disabled={!write('update') || Boolean(busy)}
-          value={duration}
-          onChange={e => setDuration(e.target.value)}
-         />
-        </label>
-        <Button
-         type="button"
-         className="h-10 bg-[#0758d9] text-white hover:bg-[#064fc3]"
-         disabled={!write('update') || Boolean(busy) || Number(duration) === item.durationMinutes || !(Number(duration) >= 1 && Number(duration) <= 300)}
-         onClick={() => void perform('Cập nhật thời gian làm bài', () => updatePresetDuration(who, id, Number(duration)))}
-        >
-         Lưu thời gian
-        </Button>
-       </div>
-      </div>
-     </section>
-    )}
-
     <section className="space-y-4 rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
-     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-       <h2 className="flex items-center gap-2.5 text-lg font-bold text-[#0f172a]">
-        <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
-        Danh sách câu hỏi trong bộ đề ({value.questionItems.length} câu)
-       </h2>
-       <p className="mt-1 text-sm text-[#475569]">
-        Bộ đề đã công bố/lưu trữ được giữ nguyên câu hỏi để bảo toàn lịch sử thi. Bấm <strong>Sao chép thành bản nháp mới</strong> ở trên để chỉnh sửa hoặc bốc ngẫu nhiên câu hỏi theo chương.
-       </p>
-      </div>
-      {write('create') && item.status === 'PUBLISHED' && isLatestVersion && !(existingDraft && existingDraft.id !== id) && (
-       <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="border-[#dce5ff] bg-[#eef3ff] font-semibold text-[#0758d9] hover:bg-[#e4edff]"
-        disabled={Boolean(busy)}
-        onClick={() => {
-         if (!window.confirm(`Tạo bản nháp mới (Phiên bản ${item.versionNumber + 1}) từ phiên bản này để chỉnh sửa câu hỏi?`)) return;
-         void perform('Sao chép thành bản nháp mới', () => clonePreset(who, id), true);
-        }}
-       >
-        Sao chép thành bản nháp mới (Phiên bản {item.versionNumber + 1})
-       </Button>
-      )}
-     </div>
+     <h2 className="flex items-center gap-2 text-lg font-semibold"><ListChecks className="size-5 text-primary" aria-hidden="true" /> Câu hỏi trong bộ đề ({value.questionItems.length})</h2>
      {value.questionItems.length === 0 ? (
       <p className="text-sm text-muted-foreground">Bộ đề chưa có câu hỏi nào.</p>
      ) : (() => {
@@ -719,7 +686,70 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
    </>
   )}
 
-  {item.status==='PUBLISHED'&&!hasAffected&&(
+  <details className={styles.disclosure}>
+   <summary className={styles.disclosureSummary}>Lịch sử phiên bản <ChevronDown aria-hidden="true" /></summary>
+   <div className="space-y-3 px-4 pb-4">
+    <p className="break-words text-sm text-muted-foreground">Mã bộ đề {item.code} · Ngân hàng {item.bankVersion}</p>
+   {versions.isPending?<p>Đang tải danh sách phiên bản...</p>:versions.isError?<p role="alert" className="text-destructive">{errorText(versions.error)}</p>:!sortedVersions.length?<p>Chưa có bản phát hành nào.</p>:<div className="flex flex-wrap gap-2">{sortedVersions.map(v=>{
+    const isLatest=latestVersion?v.versionNumber===latestVersion.versionNumber:false;
+    const statusText=({DRAFT:'Bản nháp',PUBLISHED:'Đã công bố',ARCHIVED:'Đã lưu trữ · Chỉ xem'} as Record<string,string>)[v.status]??v.status;
+    return <Link key={v.id} aria-current={v.id===id?'page':undefined} href={`/admin/practice-exam-sets/${encodeURIComponent(v.id)}`} className={`rounded-lg border px-3 py-2 text-sm ${v.id===id?'border-primary bg-primary/10 font-semibold':''}`}>Phiên bản {v.versionNumber} · {statusText}{v.active?' · Đang áp dụng':''}{isLatest?' · Mới nhất':''}{v.status!=='ARCHIVED'&&v.hasMissingQuestions?' · Cần cập nhật câu':''}</Link>;
+   })}</div>}
+   </div>
+  </details>
+  {isDraft&&<details className={styles.disclosure}>
+   <summary className={styles.disclosureSummary}>Thông tin bản nháp <ChevronDown aria-hidden="true" /></summary>
+   <div className="space-y-4 px-4 pb-4">
+     <div className="grid gap-3 md:grid-cols-5">
+      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Mã bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={32} value={code} onChange={e=>setField('code',e.target.value)}/></label>
+      <label className="space-y-1 text-sm font-medium text-[#334155] md:col-span-2"><span>Tên bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={200} value={title} onChange={e=>setField('title',e.target.value)}/></label>
+      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Thời gian (phút)</span><Input type="number" min={1} max={300} disabled={!write('update')||Boolean(busy)} value={duration} onChange={e=>setField('duration',e.target.value)}/></label>
+      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Thứ tự hiển thị</span><Input type="number" min={1} max={1000000} disabled={!write('update')||Boolean(busy)} value={order} onChange={e=>setField('order',e.target.value)}/></label>
+     </div>
+     <Button className="bg-[#0758d9] text-white hover:bg-[#064fc3]" disabled={!write('update')||Boolean(busy)||!edited||!code.trim()||!title.trim()||!Number.isInteger(Number(order))||Number(order)<1||Number(order)>1000000||!Number.isInteger(Number(duration))||Number(duration)<1||Number(duration)>300} onClick={()=>void perform('Lưu thông tin',async()=>{const detail=await editPreset(who,id,{expectedRevision:item.revision,code,title,displayOrder:Number(order),durationMinutes:Number(duration)});setFields({});setValidation(null);return detail;})}>Lưu thay đổi thông tin</Button>
+   </div>
+  </details>}
+  {item.status==='PUBLISHED'&&(write('update')||(!hasAffected&&write('archive')))&&<details className={styles.disclosure}>
+   <summary className={styles.disclosureSummary}>Quản lý bộ đề <ChevronDown aria-hidden="true" /></summary>
+   <div className="space-y-4 px-4 pb-4">
+    {write('update') && (
+     <section className="space-y-3 rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+       <div>
+        <h2 className="flex items-center gap-2.5 text-lg font-bold text-[#0f172a]">
+         <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
+         Cấu hình thời gian làm bài
+        </h2>
+        <p className="mt-1 text-sm text-[#475569]">
+         Điều chỉnh thời lượng làm bài cho các lượt thi mới (1–300 phút). Lịch sử các lượt thi trước đó vẫn giữ nguyên thời gian đã ghi nhận.
+        </p>
+       </div>
+       <div className="flex items-end gap-2.5">
+        <label className="space-y-1 text-sm font-medium text-[#334155]">
+         <span>Thời gian (phút)</span>
+         <Input
+          type="number"
+          min={1}
+          max={300}
+          className="h-10 w-32 border-[#dce2ee]"
+          disabled={!write('update') || Boolean(busy)}
+          value={duration}
+          onChange={e => setField('duration',e.target.value)}
+         />
+        </label>
+        <Button
+         type="button"
+         className="h-10 bg-[#0758d9] text-white hover:bg-[#064fc3]"
+         disabled={!write('update') || Boolean(busy) || Number(duration) === item.durationMinutes || !(Number(duration) >= 1 && Number(duration) <= 300)}
+         onClick={() => void perform('Cập nhật thời gian làm bài', async () => {const detail=await updatePresetDuration(who,id,Number(duration));setFields({});return detail;})}
+        >
+         Lưu thời gian
+        </Button>
+       </div>
+      </div>
+     </section>
+    )}
+  {write('archive')&&!hasAffected&&(
    <section className="space-y-3 rounded-2xl border bg-card p-5">
     <h2 className="text-lg font-semibold">Lưu trữ bộ đề đang áp dụng</h2>
     <p className="text-sm text-muted-foreground">Lưu trữ bộ đề sẽ ẩn khỏi lượt làm mới nhưng vẫn giữ nguyên toàn bộ kết quả &amp; tiến độ lịch sử của học viên.</p>
@@ -727,9 +757,7 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
     {write('archive')&&<Button variant="outline" disabled={Boolean(busy)||confirmation!==item.code} onClick={()=>{if(!window.confirm('XÁC NHẬN LƯU TRỮ: Bộ đề sẽ ngừng nhận lượt thi mới.'))return;void perform('Lưu trữ',()=>archivePreset(who,id));}}>Lưu trữ bộ đề</Button>}
    </section>
   )}
-
-  {failure&&<p role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">{failure}</p>}
-  {success&&<p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">{success}</p>}
-  {busy&&<p role="status" className="text-sm">Đang xử lý: {busy}...</p>}
+   </div>
+  </details>}
  </div>;
 }
