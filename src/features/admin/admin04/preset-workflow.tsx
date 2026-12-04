@@ -18,6 +18,7 @@ import {
  createPreset,
  clonePreset,
  editPreset,
+ updatePresetDuration,
  savePresetQuestions,
  validatePreset,
  publishPreset,
@@ -75,7 +76,7 @@ export function PresetCreatePage(){
    <div className="grid gap-4 md:grid-cols-2">
     <label className="space-y-2 text-sm"><span className="font-medium">Mã bộ đề (tối đa 32 ký tự)</span><Input required maxLength={32} value={code} onChange={e=>setCode(e.target.value)} placeholder="VD: DE_01"/></label>
     <label className="space-y-2 text-sm"><span className="font-medium">Tên bộ đề</span><Input required maxLength={200} value={title} onChange={e=>setTitle(e.target.value)} placeholder="VD: Bộ đề chuẩn hạng A — Số 1"/></label>
-    <label className="space-y-2 text-sm"><span className="font-medium">Hạng GPLX</span><select required value={license} onChange={e=>setLicense(e.target.value)} className="h-10 w-full rounded-lg border bg-background px-3"><option value="">Chọn hạng</option>{catalog.data?.map(l=><option key={l.code} value={l.code}>{l.code} — {l.title}</option>)}</select></label>
+    <label className="space-y-2 text-sm"><span className="font-medium">Hạng GPLX</span><select required value={license} onChange={e=>{const next=e.target.value;setLicense(next);const matched=catalog.data?.find(l=>l.code===next);if(matched?.durationMinutes)setDuration(String(matched.durationMinutes));}} className="h-10 w-full rounded-lg border border-[#dce2ee] bg-background px-3"><option value="">Chọn hạng</option>{catalog.data?.map(l=><option key={l.code} value={l.code}>{l.code} — {l.title}</option>)}</select></label>
     <label className="space-y-2 text-sm"><span className="font-medium">Thời gian làm bài (phút)</span><Input type="number" min={1} max={300} required value={duration} onChange={e=>setDuration(e.target.value)}/></label>
     <label className="space-y-2 text-sm"><span className="font-medium">Thứ tự hiển thị</span><Input type="number" min={1} max={1000000} required value={order} onChange={e=>setOrder(e.target.value)}/></label>
    </div>
@@ -136,6 +137,8 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
  const [failure,setFailure]=useState('');
  const [success,setSuccess]=useState('');
  const [confirmation,setConfirmation]=useState('');
+ const [questionChapterFilter,setQuestionChapterFilter]=useState('');
+ const [questionSearch,setQuestionSearch]=useState('');
 
  const versions=useQuery({queryKey:['admin','admin04','preset-versions',who,item.logicalSetId],queryFn:({signal})=>getPresetVersions(who,item.logicalSetId,signal),enabled:permitted,retry:false});
  const matrix=useQuery({queryKey:['admin','admin04','preset-matrix',who,item.licenseClass],queryFn:({signal})=>getMatrix(who,item.licenseClass,signal),enabled:permitted,retry:false});
@@ -373,15 +376,18 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
 
   {isDraft && (
    <>
-    <section className="space-y-4 rounded-2xl border bg-card p-5">
-     <h2 className="text-lg font-semibold">Thông tin bản nháp</h2>
-     <div className="grid gap-3 md:grid-cols-4">
-      <label className="space-y-1 text-sm"><span>Mã bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={32} value={code} onChange={e=>setCode(e.target.value)}/></label>
-      <label className="space-y-1 text-sm md:col-span-2"><span>Tên bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-      <label className="space-y-1 text-sm"><span>Thời gian (phút)</span><Input type="number" min={1} max={300} disabled={!write('update')||Boolean(busy)} value={duration} onChange={e=>setDuration(e.target.value)}/></label>
-      <label className="space-y-1 text-sm"><span>Thứ tự hiển thị</span><Input type="number" min={1} max={1000000} disabled={!write('update')||Boolean(busy)} value={order} onChange={e=>setOrder(e.target.value)}/></label>
+    <section className="space-y-4 rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
+     <h2 className="flex items-center gap-2.5 text-lg font-bold text-[#0f172a]">
+      <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
+      Thông tin bản nháp
+     </h2>
+     <div className="grid gap-3 md:grid-cols-5">
+      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Mã bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={32} value={code} onChange={e=>setCode(e.target.value)}/></label>
+      <label className="space-y-1 text-sm font-medium text-[#334155] md:col-span-2"><span>Tên bộ đề</span><Input disabled={!write('update')||Boolean(busy)} maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Thời gian (phút)</span><Input type="number" min={1} max={300} disabled={!write('update')||Boolean(busy)} value={duration} onChange={e=>setDuration(e.target.value)}/></label>
+      <label className="space-y-1 text-sm font-medium text-[#334155]"><span>Thứ tự hiển thị</span><Input type="number" min={1} max={1000000} disabled={!write('update')||Boolean(busy)} value={order} onChange={e=>setOrder(e.target.value)}/></label>
      </div>
-     <Button disabled={!write('update')||Boolean(busy)||!edited||item.displayOrder===null} onClick={()=>void perform('Lưu thông tin',()=>editPreset(who,id,{expectedRevision:item.revision,code,title,displayOrder:Number(order),durationMinutes:Number(duration)}))}>Lưu thay đổi thông tin</Button>
+     <Button className="bg-[#0758d9] text-white hover:bg-[#064fc3]" disabled={!write('update')||Boolean(busy)||!edited||!(Number(duration)>=1&&Number(duration)<=300)} onClick={()=>void perform('Lưu thông tin',()=>editPreset(who,id,{expectedRevision:item.revision,code,title,displayOrder:Number(order)||1,durationMinutes:Number(duration)}))}>Lưu thay đổi thông tin</Button>
     </section>
 
     <section className="space-y-4 rounded-2xl border bg-card p-5">
@@ -513,68 +519,204 @@ function PresetWorkflowContent({value}:{value:PresetDetail}){
   )}
 
   {!isDraft && (
-   <section className="space-y-4 rounded-2xl border bg-card p-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-     <div>
-      <h2 className="text-lg font-semibold">Danh sách câu hỏi trong bộ đề ({value.questionItems.length} câu)</h2>
-      <p className="text-sm text-muted-foreground">
-       Bộ đề đã công bố/lưu trữ được giữ nguyên câu hỏi để bảo toàn lịch sử thi. Bấm <strong>Sao chép thành bản nháp mới</strong> ở trên để chỉnh sửa hoặc bốc ngẫu nhiên câu hỏi theo chương.
-      </p>
-     </div>
-     {write('create') && item.status === 'PUBLISHED' && isLatestVersion && !(existingDraft && existingDraft.id !== id) && (
-      <Button
-       type="button"
-       size="sm"
-       variant="outline"
-       disabled={Boolean(busy)}
-       onClick={() => {
-        if (!window.confirm(`Tạo bản nháp mới (Phiên bản ${item.versionNumber + 1}) từ phiên bản này để chỉnh sửa câu hỏi?`)) return;
-        void perform('Sao chép thành bản nháp mới', () => clonePreset(who, id), true);
-       }}
-      >
-       Sao chép thành bản nháp mới (Phiên bản {item.versionNumber + 1})
-      </Button>
-     )}
-    </div>
-    {value.questionItems.length === 0 ? (
-     <p className="text-sm text-muted-foreground">Bộ đề chưa có câu hỏi nào.</p>
-    ) : (
-     <>
-      <div className="flex flex-wrap gap-2">
-       {Array.from(
-        value.questionItems.reduce((acc, q) => {
-         const label = q.chapterTitle?.trim() || (q.chapter > 0 ? `Chương ${q.chapter}` : 'Câu hỏi biên soạn');
-         acc.set(label, (acc.get(label) ?? 0) + 1);
-         return acc;
-        }, new Map<string, number>())
-       ).map(([label, count]) => (
-        <Badge key={label} variant="secondary" className="text-xs">
-         {label}: {count} câu
-        </Badge>
-       ))}
+   <>
+    {item.status === 'PUBLISHED' && (
+     <section className="space-y-3 rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+       <div>
+        <h2 className="flex items-center gap-2.5 text-lg font-bold text-[#0f172a]">
+         <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
+         Cấu hình thời gian làm bài
+        </h2>
+        <p className="mt-1 text-sm text-[#475569]">
+         Điều chỉnh thời lượng làm bài cho các lượt thi mới (1–300 phút). Lịch sử các lượt thi trước đó vẫn giữ nguyên thời gian đã ghi nhận.
+        </p>
+       </div>
+       <div className="flex items-end gap-2.5">
+        <label className="space-y-1 text-sm font-medium text-[#334155]">
+         <span>Thời gian (phút)</span>
+         <Input
+          type="number"
+          min={1}
+          max={300}
+          className="h-10 w-32 border-[#dce2ee]"
+          disabled={!write('update') || Boolean(busy)}
+          value={duration}
+          onChange={e => setDuration(e.target.value)}
+         />
+        </label>
+        <Button
+         type="button"
+         className="h-10 bg-[#0758d9] text-white hover:bg-[#064fc3]"
+         disabled={!write('update') || Boolean(busy) || Number(duration) === item.durationMinutes || !(Number(duration) >= 1 && Number(duration) <= 300)}
+         onClick={() => void perform('Cập nhật thời gian làm bài', () => updatePresetDuration(who, id, Number(duration)))}
+        >
+         Lưu thời gian
+        </Button>
+       </div>
       </div>
-      <div className="max-h-[32rem] space-y-2 overflow-y-auto pr-1">
-       {value.questionItems.map((q) => (
-        <div key={`${q.order}-${q.questionId}`} className="rounded-xl border p-3 text-sm">
-         <div className="flex flex-wrap items-center gap-2">
-          <strong>#{q.order} · Câu nguồn #{q.sourceQuestionId}</strong>
-          <Badge variant="outline" className="text-xs">
-           {q.chapterTitle || (q.chapter > 0 ? `Chương ${q.chapter}` : 'Biên soạn')}
-          </Badge>
-          {q.criticalForLicense && <Badge variant="destructive" className="text-xs">Điểm liệt</Badge>}
-          {!q.active && (
-           <Badge className="bg-amber-100 text-amber-900 text-xs">
-            {q.replacedByQuestionId ? 'Đã có phiên bản mới' : 'Đã lưu trữ / xóa'}
-           </Badge>
-          )}
-         </div>
-         <p className="mt-1.5 text-foreground">{q.questionText}</p>
-        </div>
-       ))}
-      </div>
-     </>
+     </section>
     )}
-   </section>
+
+    <section className="space-y-4 rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]">
+     <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+       <h2 className="flex items-center gap-2.5 text-lg font-bold text-[#0f172a]">
+        <span className="inline-block h-4 w-1 rounded-full bg-[#0758d9]" aria-hidden="true" />
+        Danh sách câu hỏi trong bộ đề ({value.questionItems.length} câu)
+       </h2>
+       <p className="mt-1 text-sm text-[#475569]">
+        Bộ đề đã công bố/lưu trữ được giữ nguyên câu hỏi để bảo toàn lịch sử thi. Bấm <strong>Sao chép thành bản nháp mới</strong> ở trên để chỉnh sửa hoặc bốc ngẫu nhiên câu hỏi theo chương.
+       </p>
+      </div>
+      {write('create') && item.status === 'PUBLISHED' && isLatestVersion && !(existingDraft && existingDraft.id !== id) && (
+       <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="border-[#dce5ff] bg-[#eef3ff] font-semibold text-[#0758d9] hover:bg-[#e4edff]"
+        disabled={Boolean(busy)}
+        onClick={() => {
+         if (!window.confirm(`Tạo bản nháp mới (Phiên bản ${item.versionNumber + 1}) từ phiên bản này để chỉnh sửa câu hỏi?`)) return;
+         void perform('Sao chép thành bản nháp mới', () => clonePreset(who, id), true);
+        }}
+       >
+        Sao chép thành bản nháp mới (Phiên bản {item.versionNumber + 1})
+       </Button>
+      )}
+     </div>
+     {value.questionItems.length === 0 ? (
+      <p className="text-sm text-muted-foreground">Bộ đề chưa có câu hỏi nào.</p>
+     ) : (() => {
+      const chapterGroups = Array.from(
+       value.questionItems.reduce((acc, q) => {
+        const label = q.chapterTitle?.trim() || (q.chapter > 0 ? `Chương ${q.chapter}` : 'Câu hỏi biên soạn');
+        acc.set(label, (acc.get(label) ?? 0) + 1);
+        return acc;
+       }, new Map<string, number>())
+      );
+      const qTerm = questionSearch.trim().toLocaleLowerCase('vi-VN');
+      const filteredQuestions = value.questionItems.filter((q) => {
+       const chLabel = q.chapterTitle?.trim() || (q.chapter > 0 ? `Chương ${q.chapter}` : 'Câu hỏi biên soạn');
+       if (questionChapterFilter && chLabel !== questionChapterFilter) return false;
+       if (qTerm && !`${q.sourceQuestionId} ${q.questionText} ${q.explanation ?? ''}`.toLocaleLowerCase('vi-VN').includes(qTerm)) return false;
+       return true;
+      });
+      return (
+       <>
+        <div className="flex flex-wrap gap-2">
+         <button
+          type="button"
+          onClick={() => setQuestionChapterFilter('')}
+          className={!questionChapterFilter
+           ? 'inline-flex items-center gap-1.5 rounded-lg border border-[#0758d9] bg-[#eef3ff] px-3 py-1.5 text-xs font-semibold text-[#0758d9]'
+           : 'inline-flex items-center gap-1.5 rounded-lg border border-[#dce2ee] bg-[#f8f9fc] px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#eef3ff]'}
+         >
+          Tất cả: <span className="font-semibold">{value.questionItems.length} câu</span>
+         </button>
+         {chapterGroups.map(([label, count]) => {
+          const active = questionChapterFilter === label;
+          return (
+           <button
+            key={label}
+            type="button"
+            onClick={() => setQuestionChapterFilter(active ? '' : label)}
+            className={active
+             ? 'inline-flex items-center gap-1.5 rounded-lg border border-[#0758d9] bg-[#eef3ff] px-3 py-1.5 text-xs font-semibold text-[#0758d9]'
+             : 'inline-flex items-center gap-1.5 rounded-lg border border-[#dce5ff] bg-[#eef3ff]/65 px-3 py-1.5 text-xs font-medium text-[#23324d] hover:bg-[#eef3ff]'}
+           >
+            <span>{label}:</span>
+            <strong className="text-[#0758d9]">{count} câu</strong>
+           </button>
+          );
+         })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce2ee] bg-[#f8f9fc] px-3.5 py-2.5">
+         <span className="text-xs font-medium text-[#475569]">
+          Hiển thị <strong>{filteredQuestions.length}</strong> / {value.questionItems.length} câu hỏi (kèm đáp án &amp; giải thích)
+         </span>
+         <Input
+          value={questionSearch}
+          onChange={e => setQuestionSearch(e.target.value)}
+          placeholder="Tìm theo nội dung hoặc mã câu..."
+          className="h-9 w-full bg-white sm:w-72 border-[#dce2ee]"
+         />
+        </div>
+
+        <div className="space-y-3.5">
+         {filteredQuestions.map((q) => {
+          const chLabel = q.chapterTitle || (q.chapter > 0 ? `Chương ${q.chapter}` : 'Biên soạn');
+          const correctUpper = (q.correctAnswer ?? '').trim().toUpperCase();
+          return (
+           <article key={`${q.order}-${q.questionId}`} className="space-y-3 rounded-2xl border border-[#dce2ee] bg-white p-4 shadow-[0_1px_6px_rgba(15,23,42,0.03)]">
+            <div className="flex flex-wrap items-center gap-2">
+             <span className="text-sm font-bold text-[#0f172a]">#{q.order} · Câu nguồn #{q.sourceQuestionId}</span>
+             <span className="inline-flex items-center rounded-md border border-[#dce5ff] bg-[#eef3ff] px-2.5 py-0.5 text-xs font-medium text-[#23324d]">
+              {chLabel}
+             </span>
+             {q.criticalForLicense && (
+              <span className="inline-flex items-center rounded-md border border-[#fde68a] bg-[#fffbeb] px-2.5 py-0.5 text-xs font-semibold text-[#92400e]">
+               Điểm liệt
+              </span>
+             )}
+             {!q.active && (
+              <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-900">
+               {q.replacedByQuestionId ? 'Đã có phiên bản mới' : 'Đã lưu trữ / xóa'}
+              </span>
+             )}
+            </div>
+
+            <p className="text-[15px] font-medium leading-relaxed text-[#0f172a]">{q.questionText}</p>
+
+            {q.imageUrl && (
+             <div className="overflow-hidden rounded-xl border border-[#dce2ee] bg-[#f8f9fc] p-2 w-fit">
+              <img src={q.imageUrl} alt={`Minh họa câu #${q.sourceQuestionId}`} className="max-h-56 rounded-lg object-contain" />
+             </div>
+            )}
+
+            {q.options && q.options.length > 0 && (
+             <div className="grid gap-2">
+              {q.options.map((opt, idx) => {
+               const optLabel = (opt.label || String.fromCharCode(65 + idx)).trim().toUpperCase();
+               const isCorrect = Boolean(correctUpper && optLabel === correctUpper);
+               return (
+                <div
+                 key={`${q.questionId}-${optLabel}-${idx}`}
+                 className={isCorrect
+                  ? 'flex items-start justify-between gap-3 rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] px-3.5 py-2.5 text-sm text-[#065f46]'
+                  : 'flex items-start justify-between gap-3 rounded-xl border border-[#e6ebf3] bg-[#f8f9fc] px-3.5 py-2.5 text-sm text-[#1e293b]'}
+                >
+                 <div className="flex min-w-0 items-start gap-2.5">
+                  <span className={isCorrect ? 'font-bold text-[#059669]' : 'font-semibold text-[#475569]'}>{optLabel}.</span>
+                  <span className={isCorrect ? 'font-medium' : ''}>{opt.text}</span>
+                 </div>
+                 {isCorrect && (
+                  <span className="shrink-0 rounded-md bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-[#059669] border border-[#a7f3d0]">
+                   Đáp án đúng
+                  </span>
+                 )}
+                </div>
+               );
+              })}
+             </div>
+            )}
+
+            {q.explanation && (
+             <div className="rounded-xl border border-[#dce2ee] bg-[#f8f9fc] px-3.5 py-2.5 text-xs leading-relaxed text-[#334155]">
+              <strong className="text-[#0f172a]">Giải thích: </strong>
+              {q.explanation}
+             </div>
+            )}
+           </article>
+          );
+         })}
+        </div>
+       </>
+      );
+     })()}
+    </section>
+   </>
   )}
 
   {item.status==='PUBLISHED'&&!hasAffected&&(

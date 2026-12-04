@@ -35,6 +35,13 @@ export async function editPreset(actorId:string,id:string,input:{expectedRevisio
   verify();
   return checkedDetail(data,id);
 }
+export async function updatePresetDuration(actorId:string,id:string,durationMinutes:number):Promise<PresetDetail>{
+  const verify=actor(actorId);
+  if(!Number.isSafeInteger(durationMinutes)||durationMinutes<1||durationMinutes>300)throw Error('Thời gian làm bài phải từ 1 đến 300 phút.');
+  const data=await practiceApi.patch<unknown>(`${root}/${idOk(id)}/duration`,{durationMinutes});
+  verify();
+  return checkedDetail(data,id);
+}
 export async function savePresetQuestions(actorId:string,id:string,expectedRevision:number,selectedIds:number[],useQuestionIds=false):Promise<PresetDetail>{
   const verify=actor(actorId);
   const cleaned=idsList(selectedIds,'Danh sách câu hỏi');
