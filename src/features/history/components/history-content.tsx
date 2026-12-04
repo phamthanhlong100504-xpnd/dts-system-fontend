@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { getOfficialExamDetail } from "@/features/examination/official-exam-detail-service";
 import { HistoryTable } from "./history-table";
 import { HistoryToolbar } from "./history-toolbar";
 import type {
@@ -39,7 +38,7 @@ export function HistoryContent({ licenseClass, onViewResult, resolvingId }: Hist
   const [period, setPeriod] = useState<HistoryPeriodFilter>("LAST_30_DAYS");
   const [range, setRange] = useState(() => periodRange("LAST_30_DAYS"));
   const [page, setPage] = useState(0);
-  const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
+  const titleOverrides = useMemo<Record<string, string>>(() => ({}), []);
 
   // Quay lại tab: cập nhật mốc thời gian, để thấy kết quả mới do Kafka đồng bộ.
   useEffect(() => {
@@ -57,40 +56,6 @@ export function HistoryContent({ licenseClass, onViewResult, resolvingId }: Hist
     licenseClass, activityType, result, period,
     from: range.from, to: range.to, page, size: PAGE_SIZE,
   });
-
-  const officialItemsMissingTitle = useMemo(() => {
-    const items = data?.items ?? [];
-    return Array.from(new Set(items
-      .filter((item) => item.activityType === "OFFICIAL_EXAM"
-        && (!item.title || item.title.trim().length === 0)
-        && item.targetId
-        && !titleOverrides[item.targetId])
-      .map((item) => item.targetId)));
-  }, [data?.items, titleOverrides]);
-
-  useEffect(() => {
-    if (officialItemsMissingTitle.length === 0) return;
-    let cancelled = false;
-    Promise.all(officialItemsMissingTitle.map(async (examId) => {
-      try {
-        const detail = await getOfficialExamDetail(examId, licenseClass);
-        const title = detail.title?.trim();
-        return title ? [examId, title] as const : null;
-      } catch {
-        return null;
-      }
-    })).then((entries) => {
-      if (cancelled) return;
-      setTitleOverrides((current) => {
-        const updates = entries.filter((entry): entry is readonly [string, string] => Boolean(entry));
-        if (updates.length === 0) return current;
-        const next = { ...current };
-        for (const [examId, title] of updates) next[examId] = title;
-        return next;
-      });
-    });
-    return () => { cancelled = true; };
-  }, [licenseClass, officialItemsMissingTitle]);
 
   const visibleItems = useMemo(
     () => (data?.items ?? []).filter((item) => !isScreen13RuntimeFixture(item, titleOverrides)),

@@ -34,15 +34,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavGroup[] = [
     ]
   },
   {
-    id: "official", label: "Thi chính thức", items: [
-      { id: "exams", readiness: "partial", label: "Quản lý đề thi", href: "/admin/exams", icon: "exams", resource: "exam", implemented: true },
-      { id: "exam-structures", readiness: "partial", label: "Cấu trúc đề thi", href: "/admin/exam-structures", icon: "structures", resource: "exam_structure", implemented: true },
-      { id: "exam-criteria", readiness: "partial", label: "Tiêu chí chấm thi", href: "/admin/exam-criteria", icon: "criteria", resource: "exam_criteria", implemented: true },
-      { id: "exam-rules", readiness: "partial", label: "Quy chế thi", href: "/admin/exam-rules", icon: "rules", resource: "exam_rule", implemented: true },
-      { id: "exam-sessions", readiness: "partial", label: "Theo dõi phiên thi", href: "/admin/exam-sessions", icon: "sessions", resource: "exam-sessions", implemented: true },
-    ]
-  },
-  {
     id: "simulation", label: "Video mô phỏng", items: [
       { id: "simulation-scenarios", readiness: "awaiting-data", label: "Ngân hàng tình huống", href: "/admin/simulations/scenarios", icon: "video", resource: "simulation-scenarios", implemented: true },
       { id: "simulation-exam-sets", readiness: "awaiting-data", label: "Bộ đề mô phỏng", href: "/admin/simulations/exam-sets", icon: "exams", resource: "simulation-exam-sets", implemented: true },
@@ -72,9 +63,6 @@ export const matchesAdminPath = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
 export function findAdminPage(pathname: string): AdminNavItem | undefined {
-  if (matchesAdminPath(pathname, "/admin/exams/structures/create")) {
-    return ADMIN_NAVIGATION.flatMap((g) => g.items).find((i) => i.id === "exam-structures");
-  }
   if (matchesAdminPath(pathname, "/admin/chapters")) {
     return ADMIN_NAVIGATION.flatMap((g) => g.items).find((i) => i.id === "questions");
   }

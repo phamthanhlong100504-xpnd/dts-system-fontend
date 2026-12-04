@@ -37,6 +37,7 @@ import { QuestionSessionShell } from "@/features/practice/components/question-se
 
 import {
   CHAPTER_META,
+  recordExamViolation,
   type ExamSessionResponse,
   type PracticeAnswerFeedback,
   type Question,
@@ -631,10 +632,6 @@ function QuestionSessionContent({
   const status =
     session.status;
 
-  const isPractice =
-    session.mode ===
-    "PRACTICE";
-
   const isPaused =
     status ===
     "PAUSED";
@@ -642,6 +639,71 @@ function QuestionSessionContent({
   const isInProgress =
     status ===
     "IN_PROGRESS";
+
+  const isPractice =
+    session.mode ===
+    "PRACTICE";
+
+  const isStrictExam =
+    !isPractice &&
+    isInProgress;
+
+  const lastViolationAtRef =
+    useRef(0);
+
+  useEffect(() => {
+    if (!isStrictExam) {
+      return;
+    }
+
+    const triggerViolation = () => {
+      const now = Date.now();
+      if (now - lastViolationAtRef.current < 1200) {
+        return;
+      }
+      lastViolationAtRef.current = now;
+      void recordExamViolation(examId, "TAB_SWITCH")
+        .then((res) => {
+          if (res.autoSubmitted) {
+            toast.error(
+              `Bạn đã chuyển tab/rời cửa sổ ${res.tabSwitchCount}/${res.maxTabSwitchCount} lần. Hệ thống tự động nộp bài.`
+            );
+            router.replace(`/practice/result/${encodeURIComponent(examId)}`);
+          } else {
+            toast.warning(
+              `Cảnh báo rời màn hình thi (${res.tabSwitchCount}/${res.maxTabSwitchCount}). Quá ${res.maxTabSwitchCount} lần bài thi sẽ tự động nộp!`
+            );
+          }
+        })
+        .catch(() => {
+          // Bỏ qua lỗi mạng thoáng qua khi gửi log vi phạm.
+        });
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        triggerViolation();
+      }
+    };
+
+    const handleBlur = () => {
+      triggerViolation();
+    };
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("blur", handleBlur);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [examId, isStrictExam, router]);
 
   const flagsQuery =
     useExamFlags(
@@ -1282,11 +1344,15 @@ function QuestionSessionContent({
           <div className="flex items-center justify-start">
             <button
               type="button"
-              onClick={() =>
-                router.push(
-                  "/practice"
-                )
-              }
+              onClick={() => {
+                if (isStrictExam) {
+                  const ok = window.confirm(
+                    "Chế độ Thi thật không tạm dừng đồng hồ trên máy chủ. Bạn chắc chắn muốn rời phòng thi (thời gian vẫn tiếp tục chạy)?"
+                  );
+                  if (!ok) return;
+                }
+                router.push("/practice");
+              }}
               className="flex shrink-0 items-center gap-2 text-[13.5px] font-semibold text-[#475467] transition hover:text-[#101828]"
             >
               <ArrowLeft className="size-4" />
@@ -1349,29 +1415,31 @@ function QuestionSessionContent({
               }
             />
 
-            <button
-              type="button"
-              onClick={
-                handlePauseToggle
-              }
-              disabled={
-                isBusy
-              }
-              className="flex h-9 items-center gap-1.5 rounded-[9px] border border-[#d9dee8] bg-white px-3.5 text-[13.5px] font-semibold text-[#344054] transition hover:bg-[#f7f8fb] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {pauseMutation.isPending ||
-              resumeMutation.isPending ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : isPaused ? (
-                <Play className="size-3.5" />
-              ) : (
-                <Pause className="size-3.5" />
-              )}
+            {isPractice && (
+              <button
+                type="button"
+                onClick={
+                  handlePauseToggle
+                }
+                disabled={
+                  isBusy
+                }
+                className="flex h-9 items-center gap-1.5 rounded-[9px] border border-[#d9dee8] bg-white px-3.5 text-[13.5px] font-semibold text-[#344054] transition hover:bg-[#f7f8fb] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {pauseMutation.isPending ||
+                resumeMutation.isPending ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : isPaused ? (
+                  <Play className="size-3.5" />
+                ) : (
+                  <Pause className="size-3.5" />
+                )}
 
-              {isPaused
-                ? "Tiếp tục"
-                : "Tạm dừng"}
-            </button>
+                {isPaused
+                  ? "Tiếp tục"
+                  : "Tạm dừng"}
+              </button>
+            )}
 
             <button
               type="button"
@@ -1403,7 +1471,18 @@ function QuestionSessionContent({
         {/* Question card                                       */}
         {/* =================================================== */}
 
-        <section className="flex min-h-[560px] flex-col rounded-[16px] border border-[#dedfea] bg-white p-6 shadow-[0_4px_14px_rgba(31,41,55,0.055)] lg:p-7">
+        <section
+          onCopy={(e) => {
+            if (isStrictExam) e.preventDefault();
+          }}
+          onContextMenu={(e) => {
+            if (isStrictExam) e.preventDefault();
+          }}
+          className={cn(
+            "flex min-h-[560px] flex-col rounded-[16px] border border-[#dedfea] bg-white p-6 shadow-[0_4px_14px_rgba(31,41,55,0.055)] lg:p-7",
+            isStrictExam && "select-none"
+          )}
+        >
           {/* Question metadata */}
           <div className="relative flex min-h-9 w-full items-center">
             {/* Left: question number */}

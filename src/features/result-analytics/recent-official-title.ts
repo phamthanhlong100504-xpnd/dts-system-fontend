@@ -1,11 +1,17 @@
 import type { AnalyticsRecentResult } from "@/features/result-performance/result-performance-contract";
 import type { ResultHistoryDetail } from "@/features/result/result-service";
-import type { OfficialExamDetail } from "@/features/examination/official-exam-detail-types";
+
+export interface OfficialExamTitleLookup {
+  examId: string;
+  examVersionId?: string;
+  licenseClass?: string;
+  title?: string;
+}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Readers = {
   history: (resultId: string) => Promise<ResultHistoryDetail>;
-  exam: (examId: string, licenseClass: string, examVersionId?: string) => Promise<OfficialExamDetail>;
+  exam: (examId: string, licenseClass: string, examVersionId?: string) => Promise<OfficialExamTitleLookup | null>;
 };
 
 /** Display-only enrichment for legacy rows; the Result snapshot remains unchanged. */
@@ -33,7 +39,7 @@ export async function resolveRecentOfficialTitle(
     if (rawVersion != null && (typeof rawVersion !== "string" || !uuid.test(rawVersion))) return null;
     const versionId = typeof rawVersion === "string" ? rawVersion : undefined;
     const exam = await readers.exam(detail.targetId, licenseClass, versionId);
-    if (exam.examId !== detail.targetId || (versionId && exam.examVersionId !== versionId) ||
+    if (!exam || exam.examId !== detail.targetId || (versionId && exam.examVersionId !== versionId) ||
         (exam.licenseClass && exam.licenseClass !== licenseClass)) return null;
     return exam.title?.trim() || null;
   } catch {

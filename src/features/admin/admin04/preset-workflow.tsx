@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import styles from '@/features/admin/examination/admin-exam-visual.module.css';
+import styles from './admin-exam-visual.module.css';
 import {useMemo,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {useQuery,useQueryClient} from '@tanstack/react-query';

@@ -106,9 +106,9 @@ export function PracticeModeDialog({
             <ModeOption
               icon={<FileText className="size-[20px]" />}
               title="Mô phỏng thi thật"
-              badge="Giống trải nghiệm thi"
+              badge="Thi nghiêm ngặt"
               badgeTone="blue"
-              description="Không hiển thị đáp án trong lúc làm bài. Kết quả và giải thích được hiển thị sau khi bạn nộp bài."
+              description="Không hiển thị đáp án, không cho tạm dừng đồng hồ và tự động nộp bài nếu chuyển tab quá 3 lần."
               totalQuestions={totalQuestions}
               durationMinutes={durationMinutes}
               disabled={isDisabled}

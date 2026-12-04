@@ -33,16 +33,9 @@ function isAuthRoute(pathname: string) {
   return AUTH_ROUTES.some((route) => matchesRoute(pathname, route));
 }
 
-function isOfficialExamSessionRoute(pathname: string) {
-  return /^\/examination\/[^/]+\/run(?:\/|$)/.test(pathname);
-}
-
 function isFocusedSessionRoute(pathname: string) {
-  return (
-    FOCUSED_SESSION_ROUTES.some((route) =>
-      matchesRoute(pathname, route)
-    ) ||
-    isOfficialExamSessionRoute(pathname)
+  return FOCUSED_SESSION_ROUTES.some((route) =>
+    matchesRoute(pathname, route)
   );
 }
 

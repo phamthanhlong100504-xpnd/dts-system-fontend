@@ -418,6 +418,27 @@ export async function submitAnswer(
   return data as SubmitAnswerResponse;
 }
 
+export interface ExamViolationResponse {
+  examId: string;
+  status: ExamStatus | string;
+  tabSwitchCount: number;
+  maxTabSwitchCount: number;
+  autoSubmitted: boolean;
+  violationReason?: string | null;
+}
+
+export async function recordExamViolation(
+  examId: string,
+  eventType = "TAB_SWITCH"
+) {
+  const data = await practiceApi.post<unknown>(
+    `/v1/exams/${examId}/violations`,
+    { eventType }
+  );
+
+  return data as ExamViolationResponse;
+}
+
 export async function finishExam(examId: string) {
   const data = await practiceApi.post<unknown>(
     `/v1/exams/${examId}/finish`
