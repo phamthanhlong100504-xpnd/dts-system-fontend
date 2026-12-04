@@ -1,6 +1,18 @@
-import { practiceApi } from "@/lib/api";
+import { ApiError, practiceApi } from "@/lib/api";
+import { getAccessToken, useAuthStore } from "@/stores/auth-store";
 import { record } from "../theory/theory-contract";
-import { practiceCatalogActor } from "../examination/examination-guard";
+
+function practiceCatalogActor() {
+  getAccessToken();
+  const id = useAuthStore.getState().user?.id;
+  const assert = () => {
+    const state = useAuthStore.getState();
+    if (!id || !state.accessToken || state.user?.id !== id) throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
+    if (!state.user.roles?.some((r) => r === "ROLE_ADMIN" || r === "ADMIN")) throw new ApiError("Bạn chưa được cấp quyền quản trị.", 403);
+  };
+  assert();
+  return { id: id!, assert };
+}
 
 export interface PracticePolicySummary { examType: string; totalQuestions: number; durationMinutes: number; passingScore: number; criticalQuestionCount: number }
 const licenseCode = (value: string) => { const v = value.trim().toUpperCase(); if (!/^[A-Z][A-Z0-9]{0,9}$/.test(v)) throw new Error("Vui lòng chọn hạng GPLX hợp lệ."); return v; };

@@ -74,12 +74,6 @@ function canSyncLicense(pathname: string): boolean {
     return false;
   }
 
-  if (
-    /^\/examination\/[^/]+\/run(?:\/|$)/.test(pathname)
-  ) {
-    return false;
-  }
-
   return true;
 }
 

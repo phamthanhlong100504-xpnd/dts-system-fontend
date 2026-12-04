@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   BarChart3,
   BookOpen,
-  ClipboardList,
   FileQuestion,
   LayoutDashboard,
   Users,
@@ -20,7 +19,6 @@ import styles from "./admin-dashboard.module.css";
 const quickActions = [
   { id: "questions", label: "Ngân hàng câu hỏi", description: "Câu hỏi lý thuyết", href: "/admin/questions", icon: FileQuestion },
   { id: "simulation-scenarios", label: "Tình huống mô phỏng", description: "Tình huống và video", href: "/admin/simulations/scenarios", icon: Video },
-  { id: "exams", label: "Đề thi chính thức", description: "Đề thi và cấu trúc", href: "/admin/exams", icon: ClipboardList },
   { id: "users", label: "Người dùng", description: "Tài khoản học viên", href: "/admin/users", icon: Users },
   { id: "reports", label: "Báo cáo", description: "Kết quả và tiến độ", href: "/admin/reports", icon: BarChart3 },
   { id: "simulation-guide", label: "Hướng dẫn mô phỏng", description: "Nội dung hướng dẫn", href: "/admin/simulation-guide", icon: BookOpen },

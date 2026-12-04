@@ -72,13 +72,6 @@ export function canAdmin(access: AdminAccess | null, resource: string, action: s
     return ["read", "create", "update", "delete"].includes(action) &&
       access.permissions.includes(`${resource}:${action}`);
   }
-  if (["exam", "exam_version", "exam_structure", "exam_rule", "exam_criteria"].includes(resource)) {
-    if (!["read", "create", "update", "delete", "publish", "archive", "clone"].includes(action)) return false;
-    if (["publish", "archive", "clone"].includes(action) && resource !== "exam_version") return false;
-    const moduleAction = action === "clone" ? "create" : ["publish", "archive"].includes(action) ? "update" : action;
-    return access.permissions.includes(`exams:${moduleAction}`) ||
-      access.permissions.includes(`${resource}:${action}`);
-  }
   // No guessed permission fallback for release, approval, scoring or new resources.
   return false;
 }
@@ -92,15 +85,10 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
     case "system-monitoring":
     case "audit-logs": return true; // Availability/authorized navigation only, no analytics, audit or operations data capability is granted.
     case "practice-exam-sets": return canAdmin(access, "practice-policy-summary", "read");
-    case "exam-sessions": return canAdmin(access, "exam", "read"); // Availability page only, no session read capability or API inferred.
     case "questions": return canAdmin(access, "questions", "read");
     case "traffic-signs": return canAdmin(access, "traffic-signs", "read");
     case "memory-tips": return canAdmin(access, "memory-tips", "read");
     case "chapters": return canAdmin(access, "chapters", "read") && canAdmin(access, "questions", "read");
-    case "exams": return ["exam", "exam_version", "exam_structure", "exam_rule", "exam_criteria"].every((r) => canAdmin(access, r, "read"));
-    case "exam-structures": return canAdmin(access, "exam_structure", "read");
-    case "exam-criteria": return canAdmin(access, "exam_criteria", "read");
-    case "exam-rules": return canAdmin(access, "exam_rule", "read");
     case "users": return canAdmin(access, "users", "read");
     case "roles": return canAdmin(access, "roles", "read");
     case "simulation-scenarios":
@@ -118,7 +106,5 @@ export function canOpenAdminPath(access: AdminAccess | null, pageId: string, pat
   if (!canReadAdminPage(access, pageId)) return false;
   if (pathname === "/admin/questions/create") return canAdmin(access, "questions", "create");
   if (pathname.startsWith("/admin/questions/edit/")) return canAdmin(access, "questions", "update");
-  // This existing route also hosts ?edit=...; each save button and service checks its own action.
-  if (pathname === "/admin/exams/structures/create") return canAdmin(access, "exam_structure", "create") || canAdmin(access, "exam_structure", "update");
   return true;
 }

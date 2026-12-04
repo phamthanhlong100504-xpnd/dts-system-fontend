@@ -6,11 +6,6 @@ export interface AppNavigationItem {
 
 export const APP_NAVIGATION: AppNavigationItem[] = [
   {
-    label: "Thi chính thức",
-    href: "/examination",
-    match: (pathname) => pathname.startsWith("/examination"),
-  },
-  {
     label: "Ôn luyện",
     href: "/practice",
     match: (pathname) =>

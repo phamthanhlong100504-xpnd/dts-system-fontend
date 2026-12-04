@@ -1,4 +1,4 @@
-import {contentBuilderApi,examinationApi,practiceApi} from '@/lib/api';
+import {contentBuilderApi,practiceApi} from '@/lib/api';
 import {useAuthStore} from '@/stores/auth-store';
 import type {AuditFilter,AuditPage,AuditRow,OperationsSource} from '../workbench/operations-model';
 
@@ -48,7 +48,7 @@ function validateFilter(filter:AuditFilter):void{
  if(filter.result&&!['SUCCESS','DENIED','FAILED','RECORDED'].includes(filter.result))throw new Error('Trạng thái lọc không hợp lệ.');
 }
 const SERVICES:Record<string,string>={
- 'dts-content-builder':'Content Builder','dts-practice':'Practice','dts-examination':'Examination'
+ 'dts-content-builder':'Content Builder','dts-practice':'Practice'
 };
 function selected(filter:AuditFilter):string{
  const name=filter.service||'dts-content-builder';
@@ -88,7 +88,6 @@ export function getAdminAuditSource(actorId:string):Pick<OperationsSource,'actor
   }
   if(filter.resource||filter.correlationId||filter.result&&filter.result!=='RECORDED')
    throw new Error('Bộ lọc này chưa được Backend của dịch vụ hỗ trợ.');
-  if(filter.action&&service==='dts-examination')throw new Error('Bộ lọc thao tác chưa được Examination hỗ trợ.');
   if(filter.action&&!/^[A-Z_]{1,24}$/.test(filter.action))throw new Error('Mã thao tác không hợp lệ.');
   if(Date.parse(begin(filter.to))>Date.now())throw new Error('Không lọc nhật ký trong tương lai.');
   const from=begin(filter.from),to=exclusiveEnd(filter.to);
@@ -96,9 +95,7 @@ export function getAdminAuditSource(actorId:string):Pick<OperationsSource,'actor
   if(Date.parse(to)-Date.parse(from)>90*86400000)throw new Error('Nguồn nhật ký chỉ hỗ trợ tối đa 90 ngày.');
   const params={from,to,actorId:filter.actor||undefined,
                 page:filter.page,size:filter.size};
-  const d=service==='dts-practice'
-    ?await practiceApi.get<unknown>('/v1/exams/admin/audit/preset-sets',{params:{...params,action:filter.action||undefined},signal})
-    :await examinationApi.get<unknown>('/v1/admin/audit/official-reviews',{params,signal});
+  const d=await practiceApi.get<unknown>('/v1/exams/admin/audit/preset-sets',{params:{...params,action:filter.action||undefined},signal});
   actorIsCurrent(actorId);
   const result=pageOf(d,service,filter.page,filter.size);
   for(const item of result.items)cache.set(item.id,item);

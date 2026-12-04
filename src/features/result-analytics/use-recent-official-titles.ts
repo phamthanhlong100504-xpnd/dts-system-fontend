@@ -3,7 +3,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { useAuthStore, useHasHydrated } from "@/stores/auth-store";
 import { getHistoryDetail } from "@/features/result/result-service";
-import { getOfficialExamDetail } from "@/features/examination/official-exam-detail-service";
 import type { AnalyticsRecentResult } from "@/features/result-performance/result-performance-contract";
 import { resolveRecentOfficialTitle } from "./recent-official-title";
 
@@ -19,7 +18,7 @@ export function useRecentOfficialTitles(items: AnalyticsRecentResult[], licenseC
       queryKey: ["result", "analytics-official-title", userId, licenseClass, item.resultId, item.sourceResult.sourceId],
       queryFn: () => resolveRecentOfficialTitle(item, licenseClass, {
         history: getHistoryDetail,
-        exam: getOfficialExamDetail,
+        exam: async () => null,
       }),
       enabled: ready && Boolean(token && userId && licenseClass),
       staleTime: 60_000,

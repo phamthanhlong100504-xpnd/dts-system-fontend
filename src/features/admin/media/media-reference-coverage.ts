@@ -1,4 +1,4 @@
-import { contentBuilderApi, practiceApi, examinationApi } from '@/lib/api';
+import { contentBuilderApi, practiceApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 
 /** Known owner-local references, never a verified cross-service deletion decision. */
@@ -15,7 +15,7 @@ export interface MediaReferenceCoverage {
 }
 const isObject = (x: unknown): x is Record<string, unknown> => Boolean(x && typeof x === 'object' && !Array.isArray(x));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const OWNER_LABEL: Record<string, string> = {CONTENT_BUILDER: 'Kho nội dung', PRACTICE: 'Luyện tập và phiên thi mô phỏng', EXAMINATION: 'Thi chính thức'};
+const OWNER_LABEL: Record<string, string> = {CONTENT_BUILDER: 'Kho nội dung', PRACTICE: 'Luyện tập và phiên thi mô phỏng'};
 
 function parseOwnerResult(value: unknown, mediaId: string, owner: string) {
   if (!isObject(value) || value.mediaId !== mediaId || value.source !== owner ||
@@ -63,13 +63,12 @@ export async function discoverKnownMediaReferences(actorId: string, mediaId: str
   const results = await Promise.allSettled([
     contentBuilderApi.get<unknown>(`/v1/admin/media-references/${encodeURIComponent(mediaId)}`, {signal}),
     practiceApi.get<unknown>(`/v1/questions/admin/media-references/${encodeURIComponent(mediaId)}`, {signal}),
-    examinationApi.get<unknown>(`/v1/admin/media-references/${encodeURIComponent(mediaId)}`, {signal}),
   ]);
   assertActor();
   const references: KnownMediaReference[] = [];
   const sourceStates: MediaReferenceCoverage['sourceStates'] = [];
   for (let i = 0; i < results.length; i++) {
-    const owner = i === 0 ? 'CONTENT_BUILDER' : i === 1 ? 'PRACTICE' : 'EXAMINATION';
+    const owner = i === 0 ? 'CONTENT_BUILDER' : 'PRACTICE';
     const result = results[i];
     if (result.status === 'rejected') {
       // All reads fail independently. Do not infer absence or total=0 from an unavailable owner.
