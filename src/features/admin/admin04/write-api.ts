@@ -2,7 +2,7 @@
 import {practiceApi,ApiError} from '@/lib/api';
 import {getAccessToken,useAuthStore} from '@/stores/auth-store';
 import {presetDetail,validId,type PresetDetail} from './read-contract';
-import {parseAffectedPresets,parseBuilderChapters,parseSelectablePage,parseValidation,parseReview,parseVersions,parseReceipt} from './write-contract';
+import {parseAffectedPresets,parseBuilderChapters,parsePresetBatch,parseSelectablePage,parseValidation,parseReview,parseVersions,parseReceipt} from './write-contract';
 const root='/v1/exams/admin/presets';
 function actor(expected:string){getAccessToken();const before=useAuthStore.getState();if(!expected||before.user?.id!==expected||!before.accessToken)throw new ApiError('Phiên Admin đã thay đổi.',401);const token=before.accessToken;return ()=>{const now=useAuthStore.getState();if(now.user?.id!==expected||now.accessToken!==token)throw new ApiError('Phiên Admin thay đổi trong khi gọi API.',401)}}
 function idOk(id:string){if(!validId(id))throw Error('Mã bộ đề không hợp lệ.');return id}
@@ -104,6 +104,19 @@ export async function getAffectedPresets(actorId:string,signal?:AbortSignal){
   const r=parseAffectedPresets(await practiceApi.get<unknown>(`${root}/affected`,{signal}));
   verify();
   return r;
+}
+export async function getPresetBatch(actorId: string, signal?: AbortSignal) {
+  const verify = actor(actorId);
+  const result = parsePresetBatch(await practiceApi.get<unknown>(`${root}/affected/batch`, {signal}));
+  verify();
+  return result;
+}
+
+export async function startPresetBatch(actorId: string) {
+  const verify = actor(actorId);
+  const result = parsePresetBatch(await practiceApi.post<unknown>(`${root}/affected/batch`, {}));
+  verify();
+  return result;
 }
 export async function resolveAffectedPreset(
   actorId:string,

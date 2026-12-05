@@ -76,6 +76,48 @@ export type AffectedPresetSummary={
   missingCount:number;
   missingQuestions:AffectedQuestionDetail[];
 };
+
+export function canReplaceAffectedPreset(item: AffectedPresetSummary) {
+  return item.status === 'PUBLISHED' && item.missingQuestions.length > 0
+    && item.missingQuestions.length === item.missingCount
+    && item.missingQuestions.every(question => question.resolutionType === 'REPLACED' && question.suggestedQuestionId != null);
+}
+
+type PresetBatchOutcome = 'PENDING' | 'UPDATED' | 'SKIPPED' | 'FAILED';
+export type PresetBatchItem = {
+  presetId: string;
+  code: string;
+  title: string;
+  outcome: PresetBatchOutcome;
+  newVersionId: string | null;
+  message: string | null;
+};
+export type PresetBatch = {id: string | null; running: boolean; items: PresetBatchItem[]};
+
+export function parsePresetBatch(value: unknown): PresetBatch {
+  const source = object(value);
+  const id = optionalUuid(source.id, 'batchId');
+  const running = flag(source.running, 'running');
+  if (!Array.isArray(source.items)) throw Error('Thiếu danh sách cập nhật hàng loạt.');
+  const items: PresetBatchItem[] = source.items.map(value => {
+    const item = object(value);
+    const outcome = item.outcome;
+    if (outcome !== 'PENDING' && outcome !== 'UPDATED' && outcome !== 'SKIPPED' && outcome !== 'FAILED') {
+      throw Error('Trạng thái cập nhật bộ đề không hợp lệ.');
+    }
+    const newVersionId = optionalUuid(item.newVersionId, 'newVersionId');
+    if ((outcome === 'UPDATED') !== Boolean(newVersionId)) throw Error('Thiếu phiên bản bộ đề đã cập nhật.');
+    return {
+      presetId: uuid(item.presetId, 'presetId'), code: text(item.code, 'code'), title: text(item.title, 'title'),
+      outcome, newVersionId, message: nullableText(item.message),
+    };
+  });
+  if (Boolean(id) !== Boolean(items.length) || running !== items.some(item => item.outcome === 'PENDING')) {
+    throw Error('Tiến độ cập nhật bộ đề không hợp lệ.');
+  }
+  return {id, running, items};
+}
+
 export function parseAffectedPresets(v:unknown):AffectedPresetSummary[]{
   if(!Array.isArray(v))throw Error('Danh sách bộ đề cần cập nhật không hợp lệ.');
   return v.map(x=>{
