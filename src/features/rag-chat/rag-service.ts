@@ -1,6 +1,6 @@
 import axios, { AxiosError } from "axios";
 import { getAccessToken, useAuthStore } from "@/stores/auth-store";
-import type { RAGChatRequest, RAGChatResponse, RAGQuotaResponse } from "./types";
+import type { RAGChatHistoryItem, RAGChatRequest, RAGChatResponse, RAGQuotaResponse } from "./types";
 
 const RAG_BASE_URL = "/api/learning-intelligence/v1/rag";
 
@@ -91,4 +91,22 @@ export async function fetchRAGQuota(): Promise<RAGQuotaResponse> {
       rateLimitPerMinute: 5,
     };
   }
+}
+
+export async function fetchRAGHistory(limit = 50): Promise<RAGChatHistoryItem[]> {
+  try {
+    const res = await instance.get<RAGChatHistoryItem[]>("/history", { params: { limit } });
+    return Array.isArray(res.data) ? res.data : [];
+  } catch (error) {
+    console.warn("Không thể tải lịch sử chat RAG:", error);
+    return [];
+  }
+}
+
+export async function deleteRAGHistoryItem(historyId: string): Promise<void> {
+  await instance.delete(`/history/${historyId}`);
+}
+
+export async function clearRAGHistory(): Promise<void> {
+  await instance.delete("/history");
 }

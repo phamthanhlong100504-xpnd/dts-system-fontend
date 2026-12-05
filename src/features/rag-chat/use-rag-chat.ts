@@ -3,21 +3,34 @@
 import { useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { fetchRAGQuota, RAGApiError, sendRAGChatMessage } from "./rag-service";
-import type { ChatMessage, RAGContextType, RAGQuotaResponse } from "./types";
+import {
+  clearRAGHistory,
+  deleteRAGHistoryItem,
+  fetchRAGHistory,
+  fetchRAGQuota,
+  RAGApiError,
+  sendRAGChatMessage,
+} from "./rag-service";
+import type {
+  ChatMessage,
+  RAGChatHistoryItem,
+  RAGContextType,
+  RAGQuotaResponse,
+} from "./types";
 import { useLicenseStore } from "@/stores/license-store";
 import { useRAGStore } from "./rag-store";
 
 export const ragKeys = {
   all: ["rag-chat"] as const,
   quota: () => [...ragKeys.all, "quota"] as const,
+  history: () => [...ragKeys.all, "history"] as const,
 };
 
 const INITIAL_MESSAGE: ChatMessage = {
   id: "welcome-msg",
   role: "assistant",
   content:
-    "Chào bạn! Tôi là **Giảng viên AI DTS**, trợ lý học luật và giải đáp thắc mắc lý thuyết lái xe dựa trên Luật TTATGTĐB 2024 và Nghị định xử phạt.\n\nBạn có thể hỏi tôi bất kỳ điều gì: quy tắc nhường đường, mức phạt nồng độ cồn, hoặc bấm nút **Hỏi Giảng viên AI** ngay trên câu hỏi bạn làm sai để tôi phân tích nhé!",
+    "Chào bạn! Tôi là **Giảng viên AI DTS**, trợ lý chuyên giải đáp quy định pháp luật giao thông dựa trên **Luật TTATGTĐB 2024 (36/2024/QH15)** và **Nghị định 100/2019/NĐ-CP**.\n\nBạn có thể đặt bất kỳ câu hỏi nào về luật giao thông, mức xử phạt, hoặc chọn câu hỏi mẫu bên dưới để bắt đầu!",
   timestamp: new Date().toISOString(),
   suggestedActions: [
     "Nồng độ cồn khi lái xe ô tô bị xử phạt thế nào?",
@@ -32,17 +45,23 @@ export function useRAGChat() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
 
   const contextType = useRAGStore((state) => state.contextType);
   const contextRefId = useRAGStore((state) => state.contextRefId);
   const setContextType = useRAGStore((state) => state.setContextType);
   const setContextRefId = useRAGStore((state) => state.setContextRefId);
 
-  // Lấy thông tin hạn mức câu hỏi (30 câu/ngày)
   const quotaQuery = useQuery({
     queryKey: ragKeys.quota(),
     queryFn: fetchRAGQuota,
     staleTime: 60 * 1000,
+  });
+
+  const historyQuery = useQuery({
+    queryKey: ragKeys.history(),
+    queryFn: () => fetchRAGHistory(50),
+    staleTime: 30 * 1000,
   });
 
   const sendMessage = useCallback(
@@ -64,6 +83,7 @@ export function useRAGChat() {
         timestamp: new Date().toISOString(),
       };
 
+      setSelectedHistoryId(null);
       setMessages((prev) => [...prev, newMsg]);
       setIsLoading(true);
 
@@ -87,8 +107,10 @@ export function useRAGChat() {
         };
 
         setMessages((prev) => [...prev, assistantMsg]);
+        if (response.historyId) {
+          setSelectedHistoryId(response.historyId);
+        }
 
-        // Cập nhật lại số lượt hỏi còn lại
         queryClient.setQueryData<RAGQuotaResponse>(ragKeys.quota(), (old) => {
           if (!old) return old;
           return {
@@ -96,6 +118,7 @@ export function useRAGChat() {
             remainingDailyQueries: response.remainingDailyQueries,
           };
         });
+        queryClient.invalidateQueries({ queryKey: ragKeys.history() });
       } catch (err) {
         let errorMsg = "Có lỗi xảy ra khi kết nối tới Trợ lý AI.";
         if (err instanceof RAGApiError) {
@@ -125,9 +148,61 @@ export function useRAGChat() {
     [contextType, contextRefId, selectedLicense, isLoading, queryClient]
   );
 
+  const selectHistoryItem = useCallback((item: RAGChatHistoryItem) => {
+    setSelectedHistoryId(item.id);
+    setMessages([
+      {
+        id: `hist-u-${item.id}`,
+        role: "user",
+        content: item.question,
+        timestamp: item.createdAt,
+      },
+      {
+        id: `hist-a-${item.id}`,
+        role: "assistant",
+        content: item.answer,
+        timestamp: item.createdAt,
+        sources: item.sources,
+        isFallback: item.isFallback,
+      },
+    ]);
+  }, []);
+
   const clearChat = useCallback(() => {
+    setSelectedHistoryId(null);
     setMessages([INITIAL_MESSAGE]);
   }, []);
+
+  const deleteHistoryItem = useCallback(
+    async (historyId: string) => {
+      try {
+        await deleteRAGHistoryItem(historyId);
+        queryClient.setQueryData<RAGChatHistoryItem[]>(ragKeys.history(), (old) =>
+          old ? old.filter((item) => item.id !== historyId) : []
+        );
+        if (selectedHistoryId === historyId) {
+          setSelectedHistoryId(null);
+          setMessages([INITIAL_MESSAGE]);
+        }
+        toast.success("Đã xóa câu hỏi khỏi lịch sử");
+      } catch {
+        toast.error("Không thể xóa mục lịch sử lúc này");
+      }
+    },
+    [queryClient, selectedHistoryId]
+  );
+
+  const clearAllHistory = useCallback(async () => {
+    try {
+      await clearRAGHistory();
+      queryClient.setQueryData<RAGChatHistoryItem[]>(ragKeys.history(), []);
+      setSelectedHistoryId(null);
+      setMessages([INITIAL_MESSAGE]);
+      toast.success("Đã xóa toàn bộ lịch sử hỏi đáp");
+    } catch {
+      toast.error("Không thể xóa lịch sử lúc này");
+    }
+  }, [queryClient]);
 
   return {
     messages,
@@ -139,5 +214,11 @@ export function useRAGChat() {
     sendMessage,
     clearChat,
     quota: quotaQuery.data,
+    history: historyQuery.data ?? [],
+    isHistoryLoading: historyQuery.isLoading,
+    selectedHistoryId,
+    selectHistoryItem,
+    deleteHistoryItem,
+    clearAllHistory,
   };
 }

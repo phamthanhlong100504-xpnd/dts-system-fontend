@@ -1,7 +1,6 @@
 export type RAGContextType =
   | "GENERAL"
   | "THEORY_QUESTION"
-  | "THEORY_SKILL"
   | "SIMULATION_SCENARIO";
 
 export interface RAGChatRequest {
@@ -43,6 +42,7 @@ export interface QuestionDetailItem {
 }
 
 export interface RAGChatResponse {
+  historyId?: string;
   answer: string;
   sources: LegalSourceItem[];
   contextUsed: string;
@@ -51,6 +51,17 @@ export interface RAGChatResponse {
   fallback?: boolean;
   suggestedActions: string[];
   questionDetail?: QuestionDetailItem;
+}
+
+export interface RAGChatHistoryItem {
+  id: string;
+  question: string;
+  answer: string;
+  sources: LegalSourceItem[];
+  contextType: string;
+  contextRefId?: string | null;
+  isFallback?: boolean;
+  createdAt: string;
 }
 
 export interface RAGQuotaResponse {

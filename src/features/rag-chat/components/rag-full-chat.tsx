@@ -3,15 +3,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Bot,
-  BrainCircuit,
-  HelpCircle,
+  Clock,
+  History,
+  MessageSquare,
+  Plus,
   RefreshCw,
   Send,
   Sparkles,
   Trash2,
-  Scale,
-  ShieldCheck,
-  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,32 +19,6 @@ import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
 import { QuestionDetailCard } from "./question-detail-card";
 
-const QUICK_TOPICS = [
-  {
-    title: "Nồng độ cồn & Mức phạt 2024",
-    query: "Nồng độ cồn khi lái xe ô tô bị xử phạt thế nào theo luật mới nhất?",
-    contextType: "GENERAL" as const,
-  },
-  {
-    title: "Quy tắc nhường đường nơi giao nhau",
-    query: "Giải thích quy tắc nhường đường tại nơi đường giao nhau và vòng xuyến",
-    contextType: "THEORY_SKILL" as const,
-    refId: "RULE_RIGHT_OF_WAY",
-  },
-  {
-    title: "Giải thích câu hỏi #15 (Đỗ xe)",
-    query: "Tại sao câu hỏi này đáp án đúng lại là phương án B?",
-    contextType: "THEORY_QUESTION" as const,
-    refId: "15",
-  },
-  {
-    title: "Hành vi bị nghiêm cấm & Điểm liệt",
-    query: "Các hành vi nào là câu hỏi điểm liệt tuyệt đối không được sai?",
-    contextType: "THEORY_SKILL" as const,
-    refId: "RULE_PROHIBITED",
-  },
-];
-
 export function RAGFullChat() {
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -53,13 +26,15 @@ export function RAGFullChat() {
   const {
     messages,
     isLoading,
-    contextType,
-    contextRefId,
-    setContextType,
-    setContextRefId,
     sendMessage,
     clearChat,
     quota,
+    history,
+    isHistoryLoading,
+    selectedHistoryId,
+    selectHistoryItem,
+    deleteHistoryItem,
+    clearAllHistory,
   } = useRAGChat();
 
   useEffect(() => {
@@ -68,7 +43,7 @@ export function RAGFullChat() {
 
   const handleSend = () => {
     if (!inputText.trim() || isLoading) return;
-    sendMessage(inputText);
+    sendMessage(inputText, { contextType: "GENERAL", contextRefId: "" });
     setInputText("");
   };
 
@@ -79,13 +54,26 @@ export function RAGFullChat() {
     }
   };
 
+  const formatTimestamp = (iso: string) => {
+    try {
+      return new Date(iso).toLocaleString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return "";
+    }
+  };
+
   return (
     <div className="w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 h-[calc(100vh-180px)] min-h-[640px]">
-        {/* Cột trái: Sidebar chủ đề & Hạn ngạch (4 cột) */}
-        <div className="lg:col-span-4 flex flex-col gap-5 h-full">
+        {/* Cột trái: Thông tin Trợ lý & Lịch sử hỏi đáp (4 cột) */}
+        <div className="lg:col-span-4 flex flex-col gap-5 h-full min-h-0">
           {/* Card Thông tin Trợ lý & Hạn ngạch */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4 shrink-0">
             <div className="flex items-center gap-3">
               <div className="size-12 rounded-2xl bg-linear-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md">
                 <Bot className="size-6" />
@@ -94,20 +82,23 @@ export function RAGFullChat() {
                 <h2 className="text-lg font-bold text-slate-900">Giảng viên AI DTS</h2>
                 <div className="flex items-center gap-2 text-xs text-slate-500">
                   <span className="size-2 rounded-full bg-emerald-500" />
-                  <span>Google Gemini 2.5 Flash Lite</span>
+                  <span>Trợ lý Hỏi đáp Pháp luật Giao thông</span>
                 </div>
               </div>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Trợ lý được nạp tri thức <strong>Luật TTATGTĐB 2024 (Luật số 36/2024/QH15)</strong>, Nghị định 100 và bộ 600 câu hỏi chuẩn.
+              Trợ lý được nạp tri thức <strong>Luật TTATGTĐB 2024 (Luật số 36/2024/QH15)</strong> và <strong>Nghị định 100/2019/NĐ-CP</strong>.
             </p>
 
             <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-medium text-slate-500">Hạn ngạch câu hỏi hôm nay</span>
                 <div className="text-lg font-extrabold text-blue-900">
-                  {quota?.remainingDailyQueries ?? 30} <span className="text-xs font-normal text-slate-500">/ 30 lượt</span>
+                  {quota?.remainingDailyQueries ?? 30}{" "}
+                  <span className="text-xs font-normal text-slate-500">
+                    / {quota?.maxDailyQueries ?? 30} lượt
+                  </span>
                 </div>
               </div>
               <Badge className="bg-blue-600 text-white hover:bg-blue-600 text-[10px]">
@@ -116,35 +107,96 @@ export function RAGFullChat() {
             </div>
           </div>
 
-          {/* Card Chủ đề hỏi nhanh */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex-1 overflow-y-auto space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Chủ đề hỏi nhanh
-            </h3>
-            <div className="space-y-2">
-              {QUICK_TOPICS.map((topic, i) => (
+          {/* Card Lịch sử hỏi đáp theo từng câu hỏi */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex-1 min-h-0 flex flex-col gap-3">
+            <div className="flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-1.5">
+                <History className="size-3.5 text-slate-400" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Lịch sử hỏi đáp ({history.length})
+                </h3>
+              </div>
+              {history.length > 0 && (
                 <button
-                  key={i}
                   type="button"
-                  onClick={() => {
-                    setContextType(topic.contextType);
-                    if (topic.refId) setContextRefId(topic.refId);
-                    sendMessage(topic.query, {
-                      contextType: topic.contextType,
-                      contextRefId: topic.refId,
-                    });
-                  }}
-                  className="w-full text-left p-3 rounded-2xl border border-slate-100 bg-slate-50/70 hover:bg-blue-50/80 hover:border-blue-200 transition-all text-xs group"
+                  onClick={clearAllHistory}
+                  className="text-[11px] text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
                 >
-                  <div className="font-semibold text-slate-800 group-hover:text-blue-700 flex items-center gap-1.5">
-                    <Sparkles className="size-3 text-blue-500 shrink-0" />
-                    <span>{topic.title}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
-                    &ldquo;{topic.query}&rdquo;
-                  </p>
+                  Xóa tất cả
                 </button>
-              ))}
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {isHistoryLoading ? (
+                <div className="text-xs text-slate-400 py-6 text-center">
+                  Đang tải lịch sử hỏi đáp...
+                </div>
+              ) : history.length === 0 ? (
+                <div className="text-xs text-slate-400 py-8 px-3 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
+                  Chưa có lịch sử câu hỏi nào. Hãy đặt câu hỏi đầu tiên ở khung bên phải!
+                </div>
+              ) : (
+                history.map((item) => {
+                  const isActive = selectedHistoryId === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => selectHistoryItem(item)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          selectHistoryItem(item);
+                        }
+                      }}
+                      className={`w-full text-left p-3 rounded-2xl border transition-all text-xs group cursor-pointer flex items-start gap-2.5 ${
+                        isActive
+                          ? "bg-blue-50/90 border-blue-300 shadow-2xs"
+                          : "border-slate-100 bg-slate-50/70 hover:bg-blue-50/60 hover:border-blue-200"
+                      }`}
+                    >
+                      <MessageSquare
+                        className={`size-3.5 mt-0.5 shrink-0 ${
+                          isActive ? "text-blue-600" : "text-slate-400 group-hover:text-blue-500"
+                        }`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`font-medium line-clamp-2 leading-snug ${
+                            isActive ? "text-blue-900" : "text-slate-800 group-hover:text-blue-700"
+                          }`}
+                        >
+                          {item.question}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-slate-400">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="size-2.5" />
+                            {formatTimestamp(item.createdAt)}
+                          </span>
+                          {item.contextType === "THEORY_QUESTION" && item.contextRefId && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600 font-medium">
+                              Câu #{item.contextRefId}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Xóa câu hỏi khỏi lịch sử"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteHistoryItem(item.id);
+                        }}
+                        className="p-1 rounded-lg text-slate-300 hover:text-red-600 hover:bg-red-50 opacity-70 group-hover:opacity-100 transition-all shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
@@ -154,51 +206,18 @@ export function RAGFullChat() {
           {/* Header Chat */}
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-500">Ngữ cảnh:</span>
-              <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5 text-xs font-medium">
-                {(
-                  [
-                    { type: "GENERAL", label: "Hỏi đáp luật tự do" },
-                    { type: "THEORY_QUESTION", label: "Tra cứu câu hỏi (#)" },
-                    { type: "THEORY_SKILL", label: "Theo kỹ năng" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.type}
-                    type="button"
-                    onClick={() => {
-                      setContextType(tab.type);
-                      if (tab.type === "GENERAL") setContextRefId("");
-                    }}
-                    className={`px-3 py-1 rounded-md text-xs transition-colors ${
-                      contextType === tab.type
-                        ? "bg-white text-blue-700 font-bold shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {contextType === "THEORY_QUESTION" && (
-                <input
-                  type="number"
-                  placeholder="Mã câu (vd: 15)"
-                  value={contextRefId}
-                  onChange={(e) => setContextRefId(e.target.value)}
-                  className="w-28 px-2.5 py-1 rounded-lg border border-slate-300 text-xs bg-white focus:outline-blue-500"
-                />
-              )}
+              <span className="text-sm font-bold text-slate-800">
+                {selectedHistoryId ? "Xem lại lịch sử hỏi đáp" : "Hỏi đáp pháp luật giao thông"}
+              </span>
             </div>
 
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={clearChat}
-              className="text-xs text-slate-500 hover:text-slate-800"
+              className="text-xs text-slate-700 hover:text-blue-700 hover:border-blue-300"
             >
-              <Trash2 className="size-3.5 mr-1" /> Làm mới đoạn chat
+              <Plus className="size-3.5 mr-1" /> Câu hỏi mới
             </Button>
           </div>
 
@@ -244,8 +263,10 @@ export function RAGFullChat() {
                         <button
                           key={aIndex}
                           type="button"
-                          onClick={() => sendMessage(action)}
-                          className="px-3 py-1.5 rounded-full bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-medium shadow-2xs transition-colors flex items-center gap-1.5"
+                          onClick={() =>
+                            sendMessage(action, { contextType: "GENERAL", contextRefId: "" })
+                          }
+                          className="px-3 py-1.5 rounded-full bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-medium shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                           <Sparkles className="size-3 text-blue-500" />
                           <span>{action}</span>
@@ -255,10 +276,7 @@ export function RAGFullChat() {
                   )}
 
                   <span className="text-[11px] text-slate-400 mt-1 px-1">
-                    {new Date(msg.timestamp).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {formatTimestamp(msg.timestamp)}
                   </span>
                 </div>
               );
@@ -281,7 +299,7 @@ export function RAGFullChat() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value.slice(0, 500))}
                 onKeyDown={handleKeyDown}
-                placeholder="Nhập câu hỏi về luật giao thông, mức phạt, hoặc thắc mắc về câu hỏi..."
+                placeholder="Nhập câu hỏi về luật giao thông, mức xử phạt, quy tắc nhường đường..."
                 rows={2}
                 className="flex-1 bg-transparent border-none text-xs sm:text-sm px-2 py-1 focus:outline-hidden resize-none max-h-32 text-slate-900 placeholder:text-slate-400"
               />
@@ -289,7 +307,7 @@ export function RAGFullChat() {
                 type="button"
                 onClick={handleSend}
                 disabled={!inputText.trim() || isLoading}
-                className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-4 py-2 shrink-0 shadow-xs h-10 text-xs font-semibold"
+                className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-4 py-2 shrink-0 shadow-xs h-10 text-xs font-semibold cursor-pointer"
               >
                 <Send className="size-4 mr-1.5" /> Gửi
               </Button>
