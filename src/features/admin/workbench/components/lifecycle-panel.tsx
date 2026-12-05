@@ -9,7 +9,7 @@ import {AdminPageState} from '../../foundation/components/admin-page-state';
 import {adminFailure} from '../../foundation/admin-errors';
 import {adminStatusLabel} from '../../foundation/admin-ui-labels';
 import {getAdminLifecycleSource,contextMatches,canLifecycle,type LifecycleSource,type LifecycleSubject,type LifecycleAction,type VersionContext} from '../lifecycle-model';
-import {AuthorizedAdminLink} from './operations-workspace';
+import {AuthorizedAdminLink} from './authorized-admin-link';
 import {ActionConfirm} from './action-confirm';
 const labels:Record<LifecycleAction,string>={submit:'Gửi duyệt',approve:'Phê duyệt',reject:'Từ chối',publish:'Công bố',archive:'Lưu trữ',clone:'Tạo bản nháp mới',restore:'Khôi phục qua phiên bản mới'};
 export function LifecyclePanel({subject,sourceOverride}:{subject:LifecycleSubject;sourceOverride?:LifecycleSource|null}) {

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import type { ReportBreakdown, ReportSeries } from "../operations-model";
-import { AuthorizedAdminLink } from "./operations-workspace";
+import { AuthorizedAdminLink } from "./authorized-admin-link";
 import styles from "./admin-management-visual.module.css";
 
 const number = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });

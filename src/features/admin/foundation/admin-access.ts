@@ -81,9 +81,7 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
   if(access?.capabilities)return validCapabilityGrant(access.capabilities,access.actorId)&&access.capabilities.pages[id]===true;
   switch (id) {
     case "dashboard":
-    case "reports":
-    case "system-monitoring":
-    case "audit-logs": return true; // Availability/authorized navigation only, no analytics, audit or operations data capability is granted.
+    case "reports": return true;
     case "practice-exam-sets": return canAdmin(access, "practice-policy-summary", "read");
     case "questions": return canAdmin(access, "questions", "read");
     case "traffic-signs": return canAdmin(access, "traffic-signs", "read");
