@@ -16,6 +16,16 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
+        source: "/admin/simulations/scenarios/chapters/:path*",
+        destination: "/admin/simulations/scenarios",
+        permanent: false,
+      },
+      {
+        source: "/admin/simulations/exam-sets/draft/:draftId",
+        destination: "/admin/simulations/exam-sets",
+        permanent: false,
+      },
+      {
         source: "/admin/simulations/settings",
         destination: "/admin/simulations/exam-sets",
         permanent: false,

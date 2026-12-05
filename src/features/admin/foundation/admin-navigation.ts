@@ -36,7 +36,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavGroup[] = [
   {
     id: "simulation", label: "Video mô phỏng", items: [
       { id: "simulation-scenarios", readiness: "awaiting-data", label: "Ngân hàng tình huống", href: "/admin/simulations/scenarios", icon: "video", resource: "simulation-scenarios", implemented: true },
-      { id: "simulation-chapters", readiness: "awaiting-data", label: "Chương mô phỏng", href: "/admin/simulations/scenarios/chapters", icon: "chapters", resource: "simulation-scenarios", implemented: true },
       { id: "simulation-exam-sets", readiness: "awaiting-data", label: "Bộ đề mô phỏng", href: "/admin/simulations/exam-sets", icon: "exams", resource: "simulation-exam-sets", implemented: true },
       { id: "simulation-guide", readiness: "awaiting-data", label: "Hướng dẫn mô phỏng", href: "/admin/simulation-guide", icon: "guide", resource: "simulation-guide", implemented: true },
     ]
