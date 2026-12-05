@@ -1,7 +1,7 @@
 "use client";
 import Link from 'next/link';
-import {useState} from 'react';
-import {useQuery,useQueryClient} from '@tanstack/react-query';
+import {useEffect,useRef,useState} from 'react';
+import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {AlertTriangle,CheckCircle2,ChevronDown,Loader2,Plus,Search} from 'lucide-react';
 import {useAdminAccess} from '../foundation/admin-access-provider';
 import {AdminPageState} from '../foundation/components/admin-page-state';
@@ -11,7 +11,8 @@ import {Input} from '@/components/ui/input';
 import {Badge} from '@/components/ui/badge';
 import {useLicenseCatalog} from '@/features/license/use-license';
 import {listPractice,detailPractice} from './read-api';
-import {getAffectedPresets,resolveAffectedPreset} from './write-api';
+import {getAffectedPresets,getPresetBatch,resolveAffectedPreset,startPresetBatch} from './write-api';
+import {canReplaceAffectedPreset,type PresetBatch} from './write-contract';
 import {PresetWorkflow} from './preset-workflow';
 import styles from '@/features/admin/admin-business-pages.module.css';
 import examStyles from './admin-exam-visual.module.css';
@@ -20,6 +21,39 @@ type Filter={licenseClass:string;bankVersion:string;status:string;search:string;
 const initial:Filter={licenseClass:'',bankVersion:'',status:'',search:'',page:0};
 const format=(value:string|null)=>value?new Date(value).toLocaleString('vi-VN'):'Chưa có';
 const labels: Record<string, string> = { DRAFT: 'Bản nháp', REJECTED: 'Đã từ chối', IN_REVIEW: 'Đang xem xét', APPROVED: 'Đã duyệt', PUBLISHED: 'Đã công bố', ARCHIVED: 'Đã lưu trữ' };
+
+function PresetBatchProgress({batch}: {batch: PresetBatch}) {
+ const updated = batch.items.filter(item => item.outcome === 'UPDATED').length;
+ const skipped = batch.items.filter(item => item.outcome === 'SKIPPED').length;
+ const failed = batch.items.filter(item => item.outcome === 'FAILED').length;
+ const completed = updated + skipped + failed;
+ const outcomes = {PENDING: 'Đang chờ', UPDATED: 'Đã cập nhật', SKIPPED: 'Đã bỏ qua', FAILED: 'Thất bại'};
+ return <div className="space-y-2 rounded-xl border bg-card p-3 text-sm text-card-foreground">
+  <div role="status" className="space-y-1">
+   <p className="font-semibold">{batch.running ? 'Đang cập nhật' : 'Đã xử lý'} {completed}/{batch.items.length} bộ đề</p>
+   <p className="text-muted-foreground">{updated} cập nhật · {skipped} bỏ qua · {failed} thất bại</p>
+  </div>
+  <progress className="block h-2 w-full accent-primary" aria-label="Tiến độ cập nhật bộ đề" value={completed} max={batch.items.length}/>
+  <details>
+   <summary className="cursor-pointer font-medium text-primary">Kết quả từng bộ đề</summary>
+   <ul className="mt-2 max-h-72 divide-y overflow-y-auto">
+    {batch.items.map(item => <li key={item.presetId} className="flex flex-wrap items-start justify-between gap-2 py-2">
+     <div>
+      <p>[{item.code}] {item.title}</p>
+      {item.message && <p className="text-muted-foreground">{item.message}</p>}
+     </div>
+     <div className="flex items-center gap-2">
+      <Badge variant={item.outcome === 'FAILED' ? 'destructive' : 'secondary'}>{outcomes[item.outcome]}</Badge>
+      {(item.newVersionId || item.outcome === 'FAILED') &&
+       <Link className="font-medium text-primary hover:underline" href={`/admin/practice-exam-sets/${encodeURIComponent(item.newVersionId ?? item.presetId)}`}>
+        {item.newVersionId ? 'Xem bản mới' : 'Xử lý chi tiết'}
+       </Link>}
+     </div>
+    </li>)}
+   </ul>
+  </details>
+ </div>;
+}
 
 export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: string }) {
  const { access, can, loading, error } = useAdminAccess();
@@ -38,6 +72,39 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
  const list = useQuery({ queryKey: ['admin', 'admin04', 'practice', 'active', who, filter], queryFn: ({ signal }) => listPractice(who, { ...filter, scope: 'ACTIVE' }, signal), enabled: permitted && tab === 'presets', retry: false });
  const archivedList = useQuery({ queryKey: ['admin', 'admin04', 'practice', 'archived', who, archivedFilter], queryFn: ({ signal }) => listPractice(who, { ...archivedFilter, status: 'ARCHIVED', scope: 'ARCHIVED' }, signal), enabled: permitted && tab === 'archived', retry: false });
  const affected = useQuery({ queryKey: ['admin', 'admin04', 'affected-presets', who], queryFn: ({ signal }) => getAffectedPresets(who, signal), enabled: permitted && tab === 'presets', retry: false });
+ const batchKey = ['admin', 'admin04', 'preset-batch', who];
+ const batch = useQuery({
+  queryKey: batchKey,
+  queryFn: ({signal}) => getPresetBatch(who, signal),
+  enabled: permitted && tab === 'presets',
+  refetchInterval: query => query.state.data?.running ? 2000 : false,
+  retry: false,
+ });
+ const startBatch = useMutation({
+  mutationFn: (actorId: string) => startPresetBatch(actorId),
+  onSuccess: (result, actorId) => {
+   qc.setQueryData(['admin', 'admin04', 'preset-batch', actorId], result);
+   void qc.invalidateQueries({queryKey: ['admin', 'admin04', 'preset-batch', actorId]});
+  },
+  onError: (_error, actorId) => {
+   void qc.invalidateQueries({queryKey: ['admin', 'admin04', 'preset-batch', actorId]});
+   void qc.invalidateQueries({queryKey: ['admin', 'admin04', 'affected-presets', actorId]});
+  },
+ });
+ const eligible = affected.data?.filter(canReplaceAffectedPreset).length ?? 0;
+ const lastBatch = useRef<{actor: string; running: boolean}>({actor: '', running: false});
+ const batchId = batch.data?.id;
+ const batchRunning = batch.data?.running;
+
+ useEffect(() => {
+  if (batchRunning === undefined || tab !== 'presets') return;
+  const previous = lastBatch.current;
+  lastBatch.current = {actor: who, running: batchRunning};
+  if (!batchRunning && (batchId || (previous.actor === who && previous.running))) {
+   void qc.invalidateQueries({queryKey: ['admin', 'admin04', 'practice']});
+   void qc.invalidateQueries({queryKey: ['admin', 'admin04', 'affected-presets', who]});
+  }
+ }, [batchId, batchRunning, qc, tab, who]);
 
  const handleQuickReplace = async (presetId: string) => {
   if (!who || resolvingId) return;
@@ -116,14 +183,23 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
    </section>
    {archivedList.isPending ? <AdminPageState state="loading" /> : archivedList.isError ? <AdminPageState state="error" error={archivedList.error} onRetry={() => void archivedList.refetch()} /> : null}
   </> : <>
-   {affected.data && affected.data.length > 0 && (
+   {(Boolean(affected.data?.length) || batchId) && (
     <section className={styles.affectedPresets} aria-label="Bộ đề cần cập nhật">
      <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="flex items-center gap-2 font-semibold" role="status">
        <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
-       {affected.data.length} bộ đề cần cập nhật câu hỏi
+       {affected.data?.length ? `${affected.data.length} bộ đề cần cập nhật câu hỏi` : 'Cập nhật hàng loạt bộ đề'}
       </p>
-      <Button
+      <div className="flex flex-wrap items-center gap-2">
+      {!!eligible && can('practice-exam-sets', 'publish') && <Button
+       type="button"
+       size="sm"
+       disabled={startBatch.isPending || batchRunning || resolvingId !== null}
+       onClick={() => startBatch.mutate(who)}
+      >
+       {startBatch.isPending ? 'Đang gửi yêu cầu…' : `Cập nhật ${eligible} bộ đề`}
+      </Button>}
+      {!!affected.data?.length && <Button
        type="button"
        size="sm"
        variant="outline"
@@ -132,12 +208,20 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
        onClick={() => setShowAffected(!showAffected)}
       >
        {showAffected ? 'Thu gọn' : 'Xem bộ đề cần cập nhật'}
-      </Button>
+      </Button>}
+      </div>
      </div>
+     {startBatch.isError && startBatch.variables === who && <p role="alert" className="text-sm text-destructive">{startBatch.error.message}</p>}
+     {batch.isError && <div className="flex items-center gap-2 text-sm">
+      <p role="alert" className="text-destructive">Không tải được tiến độ cập nhật bộ đề.</p>
+      <Button type="button" size="sm" variant="outline" onClick={() => void batch.refetch()}>Tải lại tiến độ</Button>
+     </div>}
+     {batch.data?.id && <PresetBatchProgress batch={batch.data}/>}
      {resolveError && <p role="alert" className="text-sm text-destructive">{resolveError}</p>}
      <div id="affected-practice-presets" hidden={!showAffected} className="space-y-2">
-      {showAffected && affected.data.map(item => {
-       const allReplaced = item.missingQuestions.every(m => m.resolutionType === 'REPLACED' && m.suggestedQuestionId != null);
+      {showAffected && affected.data?.map(item => {
+       const allReplaced = item.missingQuestions.length > 0
+        && item.missingQuestions.every(m => m.resolutionType === 'REPLACED' && m.suggestedQuestionId != null);
        return (
         <div key={item.presetId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3.5 text-sm text-card-foreground">
          <div className="space-y-0.5">
@@ -145,11 +229,11 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
            [{item.code}] {item.title} · Phiên bản {item.versionNumber} · Hạng {item.licenseClass} ({labels[item.status] ?? item.status})
           </p>
           <p className="text-muted-foreground">
-           Thiếu {item.missingCount} câu — {allReplaced ? 'Đã có câu hỏi phiên bản mới thay thế sẵn.' : 'Có câu bị xóa hẳn, bắt buộc chọn bổ sung câu thay thế.'}
+           Thiếu {item.missingCount} câu — {allReplaced ? 'Đã có câu hỏi phiên bản mới thay thế sẵn.' : 'Có câu chưa có phiên bản thay thế hợp lệ. Hãy chọn câu thay thế trong phần chi tiết.'}
           </p>
          </div>
          <div className="flex flex-wrap items-center gap-2">
-          {allReplaced && item.status === 'PUBLISHED' && can('practice-exam-sets', 'publish') && (
+          {canReplaceAffectedPreset(item) && can('practice-exam-sets', 'publish') && (
            <Button
             type="button"
             size="sm"
