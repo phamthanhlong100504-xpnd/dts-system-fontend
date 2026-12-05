@@ -91,7 +91,6 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
     case "roles": return canAdmin(access, "roles", "read");
     case "simulation-scenarios":
     case "simulation-exam-sets":
-    case "simulation-settings":
     case "simulation-guide":
     case "settings": return true; // Existing role-guarded screens; no new capability granted.
     case "media":

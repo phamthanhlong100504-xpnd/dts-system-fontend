@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
         destination: "/admin/simulations/scenarios",
         permanent: false,
       },
+      {
+        source: "/admin/simulations/settings",
+        destination: "/admin/simulations/exam-sets",
+        permanent: false,
+      },
       ...["/admin/system-monitoring", "/admin/audit-logs", "/admin/operations", "/admin/operations/audit"].map(source => ({
         source,
         destination: "/admin/reports",

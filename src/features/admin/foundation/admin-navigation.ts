@@ -38,7 +38,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavGroup[] = [
       { id: "simulation-scenarios", readiness: "awaiting-data", label: "Ngân hàng tình huống", href: "/admin/simulations/scenarios", icon: "video", resource: "simulation-scenarios", implemented: true },
       { id: "simulation-exam-sets", readiness: "awaiting-data", label: "Bộ đề mô phỏng", href: "/admin/simulations/exam-sets", icon: "exams", resource: "simulation-exam-sets", implemented: true },
       { id: "simulation-guide", readiness: "awaiting-data", label: "Hướng dẫn mô phỏng", href: "/admin/simulation-guide", icon: "guide", resource: "simulation-guide", implemented: true },
-      { id: "simulation-settings", readiness: "awaiting-data", label: "Cấu hình áp dụng", href: "/admin/simulations/settings", icon: "settings", resource: "simulation-policies", implemented: true },
     ]
   },
   {
@@ -73,6 +72,12 @@ export function isAdminTheoryPath(pathname: string): boolean {
   const theory = ADMIN_NAVIGATION.find((group) => group.id === "theory");
   return matchesAdminPath(pathname, "/admin/chapters") ||
     Boolean(theory?.items.some((item) => matchesAdminPath(pathname, item.href)));
+}
+
+export function usesAdminHeaderChat(pathname: string): boolean {
+  return isAdminTheoryPath(pathname)
+    || matchesAdminPath(pathname, "/admin/simulations")
+    || matchesAdminPath(pathname, "/admin/simulation-guide");
 }
 
 export function visibleAdminNavigation(access: AdminAccess | null): AdminNavGroup[] {

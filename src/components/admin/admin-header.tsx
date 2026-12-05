@@ -10,7 +10,7 @@ import { useAdminAccess } from "@/features/admin/foundation/admin-access-provide
 import { searchAdminNavigation, visibleAdminNavigation } from "@/features/admin/foundation/admin-navigation";
 import { useRAGStore } from "@/features/rag-chat/rag-store";
 import { AdminAccount } from "./admin-account";
-export function AdminHeader({ title, onOpenMenu, menuOpen = false, theoryChat = false }: { title?: string; onOpenMenu?: () => void; menuOpen?: boolean; theoryChat?: boolean }) {
+export function AdminHeader({ title, onOpenMenu, menuOpen = false, showChat = false }: { title?: string; onOpenMenu?: () => void; menuOpen?: boolean; showChat?: boolean }) {
   const chatOpen = useRAGStore((state) => state.isOpen);
   const setChatOpen = useRAGStore((state) => state.setIsOpen);
   const { access, refresh, refreshing } = useAdminAccess();
@@ -44,16 +44,16 @@ export function AdminHeader({ title, onOpenMenu, menuOpen = false, theoryChat = 
         </div>}
       </div>}
     </div>
-    {theoryChat && (
+    {showChat && (
       <Button
-        id="admin-theory-chat-toggle"
+        id="admin-header-chat-toggle"
         type="button"
         variant="ghost"
         size="icon"
         className="shrink-0 text-primary"
         aria-label="Giảng viên AI"
         aria-expanded={chatOpen}
-        aria-controls={chatOpen ? "admin-theory-chat" : undefined}
+        aria-controls={chatOpen ? "admin-header-chat" : undefined}
         title="Giảng viên AI"
         onClick={() => setChatOpen(!chatOpen)}
       >
