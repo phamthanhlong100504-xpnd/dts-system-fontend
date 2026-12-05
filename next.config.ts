@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
+        source: "/admin/simulations/scenarios/banks",
+        destination: "/admin/simulations/scenarios",
+        permanent: false,
+      },
+      {
         source: "/admin/simulations/settings",
         destination: "/admin/simulations/exam-sets",
         permanent: false,
