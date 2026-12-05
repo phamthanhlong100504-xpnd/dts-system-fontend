@@ -17,3 +17,21 @@ export async function presets(who:string,f:{bankVersion:string;status:string;pag
 export async function presetDetail(who:string,id:string,signal?:AbortSignal){const verify=actor(who);if(!uuid(id))throw Error('UUID phiên bản bộ đề không hợp lệ.');const v=preset(await contentBuilderApi.get<unknown>(`${cb}/exam-sets/${id}`,{signal}));verify();if(v.presetVersionId.toLowerCase()!==id.toLowerCase())throw Error('Backend trả sai phiên bản bộ đề.');return v}
 export async function policies(who:string,signal?:AbortSignal){const verify=actor(who);const v=policyList(await practiceApi.get<unknown>('/v1/simulations/admin/exam-policies',{signal}));verify();return v}
 export async function capabilities(who:string,signal?:AbortSignal){const verify=actor(who);const v=capabilityList(await practiceApi.get<unknown>('/v1/simulations/admin/license-capabilities',{signal}));verify();return v}
+
+export type SimulationNameTarget =
+  | { kind: 'scenario'; id: string; bankVersion: string }
+  | { kind: 'chapter'; id: number };
+
+export async function renameSimulationContent(who: string, target: SimulationNameTarget, input: string) {
+  const verify = actor(who);
+  const name = input.trim();
+  if (!name || name.length > 200) throw Error('Tên hiển thị phải có từ 1 đến 200 ký tự.');
+  const path = target.kind === 'scenario' ? 'scenarios' : 'chapters';
+  const bankVersion = target.kind === 'scenario' ? version(target.bankVersion) : undefined;
+  const result = await contentBuilderApi.patch<{ name?: string }>(
+    `${cb}/${path}/${encodeURIComponent(target.id)}/name`,
+    { name, bankVersion },
+  );
+  verify();
+  if (result?.name !== name) throw Error('Hệ thống chưa xác nhận tên đã lưu.');
+}

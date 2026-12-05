@@ -269,6 +269,70 @@
   white-space: nowrap;
 }
 
+.scenarioPage { container: simulation-scenarios / inline-size; }
+.filterForm.scenarioFilters:has(> label:nth-of-type(2):last-of-type) {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 14px;
+}
+.scenarioSearch { min-height: 44px; }
+.scenarioResults {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+}
+.scenarioResultsHeader { padding: 16px 20px; font-weight: 700; }
+.scenarioResults .pager { padding: 12px 20px; border-top: 1px solid var(--border); }
+.scenarioTableWrap { min-width: 0; overflow-x: auto; }
+.table.scenarioTable { min-width: 0; font-size: 14px; }
+.scenarioTable :is(th, td) { padding: 12px 14px; overflow-wrap: anywhere; }
+.scenarioTable th { font-size: 13px; background: var(--muted); }
+.scenarioTable td { font-size: 14px; }
+.scenarioTable .scenarioTitle { max-width: 34ch; }
+.scenarioTable .scenarioTitle a { white-space: normal; }
+.scenarioTitle small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.scenarioNumber,
+.scenarioDuration { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scenarioVideo { width: 144px; }
+.scenarioActions { width: 1%; }
+.scenarioEmpty { text-align: center; }
+.chapterActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+@container simulation-scenarios (max-width: 690px) {
+  .filterForm.scenarioFilters:has(> label:nth-of-type(2):last-of-type) { grid-template-columns: minmax(0, 1fr); }
+  .scenarioTable { display: block; }
+  .scenarioTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .scenarioTable tbody { display: grid; }
+  .scenarioTable tbody tr {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    align-items: start;
+    padding: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .scenarioTable tbody td { padding: 0; border: 0; min-width: 0; }
+  .scenarioTable .scenarioTitle { grid-column: 2 / -1; max-width: none; }
+  .scenarioChapter, .scenarioDuration { grid-column: 2 / -1; }
+  .scenarioTable .scenarioVideo { grid-column: 2; width: auto; max-width: 144px; }
+  .scenarioTable .scenarioActions { grid-column: 3; width: auto; align-self: end; }
+  .scenarioTable .scenarioEmpty { grid-column: 1 / -1; }
+}
+
 .pager {
   display: flex;
   flex-wrap: wrap;
