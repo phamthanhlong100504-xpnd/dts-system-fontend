@@ -9,7 +9,6 @@ interface RAGStoreState {
 
   setIsOpen: (isOpen: boolean) => void;
   openWithQuestion: (questionId: number | string, questionText?: string) => void;
-  openWithSkill: (skillCode: string) => void;
   openGeneral: () => void;
   setContext: (type: RAGContextType, refId: string) => void;
   setContextType: (type: RAGContextType) => void;
@@ -33,15 +32,6 @@ export const useRAGStore = create<RAGStoreState>((set) => ({
       autoPrompt: questionText
         ? `Tại sao câu hỏi "${questionText.slice(0, 70)}..." tôi lại chọn sai? Giảng viên hãy phân tích lý do và trích dẫn điều luật liên quan giúp tôi.`
         : `Tại sao câu hỏi #${questionId} tôi lại chọn sai? Giảng viên hãy phân tích lý do và trích dẫn điều luật liên quan giúp tôi.`,
-    });
-  },
-
-  openWithSkill: (skillCode) => {
-    set({
-      isOpen: true,
-      contextType: "THEORY_SKILL",
-      contextRefId: skillCode,
-      autoPrompt: "Giải thích chi tiết về quy tắc và mẹo ghi nhớ cho chủ đề kỹ năng này.",
     });
   },
 

@@ -21,16 +21,6 @@ import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
 import { QuestionDetailCard } from "./question-detail-card";
 
-const SKILL_OPTIONS = [
-  { code: "RULE_RIGHT_OF_WAY", name: "Quy tắc nhường đường" },
-  { code: "RULE_PROHIBITED", name: "Hành vi cấm & Nồng độ cồn" },
-  { code: "RULE_SPEED_DIST", name: "Tốc độ & Khoảng cách" },
-  { code: "RULE_CONCEPT", name: "Khái niệm & Thuật ngữ" },
-  { code: "SIGN_PROHIBIT", name: "Biển báo cấm" },
-  { code: "SIGN_WARNING", name: "Biển báo nguy hiểm" },
-  { code: "SIM_INTERSECTION", name: "Sa hình: Thứ tự ưu tiên" },
-];
-
 export function RAGChatWidget() {
   const pathname = usePathname();
   const headerChat = usesAdminHeaderChat(pathname);
@@ -51,8 +41,6 @@ export function RAGChatWidget() {
     isLoading,
     contextType,
     contextRefId,
-    setContextType,
-    setContextRefId,
     sendMessage,
     clearChat,
     quota,
@@ -169,7 +157,7 @@ export function RAGChatWidget() {
                   <span>Trực tuyến</span>
                   <span>•</span>
                   <span>
-                    Còn <strong>{quota?.remainingDailyQueries ?? 30}</strong>/30 lượt hôm nay
+                    Còn <strong>{quota?.remainingDailyQueries ?? 30}</strong>/{quota?.maxDailyQueries ?? 30} lượt hôm nay
                   </span>
                 </div>
               </div>
@@ -197,9 +185,9 @@ export function RAGChatWidget() {
             </div>
           </div>
 
-          {/* Thanh hiển thị ngữ cảnh câu hỏi hoặc chọn chế độ */}
-          <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 shrink-0 text-xs space-y-1.5">
-            {contextType === "THEORY_QUESTION" ? (
+          {/* Thanh hiển thị ngữ cảnh câu hỏi (nếu mở từ bài thi) */}
+          {contextType === "THEORY_QUESTION" && (
+            <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 shrink-0 text-xs">
               <div className="flex items-center justify-between bg-blue-50/90 px-3 py-1.5 rounded-lg border border-blue-200/80 text-blue-900 animate-in fade-in duration-150">
                 <div className="flex items-center gap-1.5">
                   <HelpCircle className="size-3.5 text-blue-600 shrink-0" />
@@ -216,54 +204,8 @@ export function RAGChatWidget() {
                   <X className="size-3" />
                 </button>
               </div>
-            ) : (
-              <>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-500">Chế độ:</span>
-                  {(
-                    [
-                      { type: "GENERAL", label: "Hỏi luật chung" },
-                      { type: "THEORY_SKILL", label: "Theo kỹ năng" },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.type}
-                      type="button"
-                      onClick={() => {
-                        setContextType(tab.type);
-                        if (tab.type === "GENERAL") setContextRefId("");
-                      }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                        contextType === tab.type
-                          ? "bg-blue-600 text-white shadow-xs"
-                          : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
-                {contextType === "THEORY_SKILL" && (
-                  <div className="flex items-center gap-2 pt-1 animate-in fade-in duration-150">
-                    <span className="text-[11px] text-slate-500 font-medium shrink-0">Kỹ năng:</span>
-                    <select
-                      value={contextRefId}
-                      onChange={(e) => setContextRefId(e.target.value)}
-                      className="w-full px-2 py-0.5 rounded border border-slate-300 text-xs focus:outline-blue-500 bg-white"
-                    >
-                      <option value="">-- Chọn kỹ năng muốn nghe giảng --</option>
-                      {SKILL_OPTIONS.map((opt) => (
-                        <option key={opt.code} value={opt.code}>
-                          {opt.name} ({opt.code})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Vùng tin nhắn (Scrollable Messages Area) */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#f8fafc]">
@@ -352,7 +294,7 @@ export function RAGChatWidget() {
                 placeholder={
                   contextType === "THEORY_QUESTION"
                     ? `Hỏi thêm về câu #${contextRefId}...`
-                    : "Hỏi về điều luật, mức phạt, hoặc kỹ năng..."
+                    : "Hỏi về điều luật, mức phạt giao thông..."
                 }
                 rows={1}
                 className="flex-1 bg-transparent border-none text-xs px-2 py-1.5 focus:outline-hidden resize-none max-h-24 text-slate-900 placeholder:text-slate-400"
