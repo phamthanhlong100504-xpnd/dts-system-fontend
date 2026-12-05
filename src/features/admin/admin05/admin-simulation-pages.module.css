@@ -88,7 +88,6 @@
 .sheet,
 .filterForm,
 .tableWrap,
-.chapterStat,
 .chapterGrid > *,
 .workspace :where(fieldset, form, section) {
   border: 1px solid #e3e5ec;
@@ -334,12 +333,6 @@
 
 .chapterGrid .sheet {
   min-height: 156px;
-}
-
-.chapterStat {
-  padding: 18px;
-  font-size: 15px;
-  line-height: 1.65;
 }
 
 .proseGroup {
