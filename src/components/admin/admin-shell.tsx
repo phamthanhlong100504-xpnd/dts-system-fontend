@@ -9,14 +9,15 @@ import { AdminSidebar, AdminSidebarContent } from "./admin-sidebar";
 import { AdminHeader } from "./admin-header";
 import { AdminSessionScope, useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { canEnterCurrentAdmin, canOpenAdminPath } from "@/features/admin/foundation/admin-access";
-import { findAdminPage, isAdminTheoryPath, visibleAdminNavigation } from "@/features/admin/foundation/admin-navigation";
+import { findAdminPage, isAdminTheoryPath, usesAdminHeaderChat, visibleAdminNavigation } from "@/features/admin/foundation/admin-navigation";
 import { adminFailure } from "@/features/admin/foundation/admin-errors";
 import { AdminPageState } from "@/features/admin/foundation/components/admin-page-state";
 export function AdminShell({ children }: { children: ReactNode }) {
   return <RequireAuth><AdminSessionScope><AdminChrome>{children}</AdminChrome></AdminSessionScope></RequireAuth>;
 }
 function AdminChrome({ children }: { children: ReactNode }) {
-  const theory = isAdminTheoryPath(usePathname());
+  const pathname = usePathname();
+  const theory = isAdminTheoryPath(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   return <div className="flex h-screen overflow-hidden bg-muted/20">
     <AdminSidebar />
@@ -28,7 +29,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
       </SheetContent>
     </Sheet>
     <div className="ml-0 flex h-screen min-w-0 flex-1 flex-col overflow-hidden md:ml-[300px]">
-      <AdminHeader theoryChat={theory} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+      <AdminHeader showChat={usesAdminHeaderChat(pathname)} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
       <main id="admin-main-content" data-admin-theory={theory || undefined} className="dts-admin-spacing mt-16 min-w-0 flex-1 space-y-6 overflow-x-auto overflow-y-auto p-6 lg:p-8"><AdminRouteGate>{children}</AdminRouteGate></main>
     </div>
   </div>;

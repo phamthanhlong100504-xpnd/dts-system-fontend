@@ -37,3 +37,15 @@ export function chapterDisplayName(
   const title = name.slice(prefix[0].length).trim();
   return title || name;
 }
+
+export function simulationChapterLabel(name: string, chapterNumber: number): string {
+  const title = name.trim();
+  const prefix = `Chương ${chapterNumber}`;
+  if (!title || title === prefix) return prefix;
+
+  const displayedName = chapterDisplayName(title, chapterNumber);
+  if (displayedName !== title) return `${prefix}: ${displayedName}`;
+
+  const hasChapterLabel = /^chương\s+(?:\d+|[ivxlcdm]+)(?:\s*[:.·–—-]|$)/iu.test(title);
+  return hasChapterLabel ? title : `${prefix}: ${title}`;
+}
