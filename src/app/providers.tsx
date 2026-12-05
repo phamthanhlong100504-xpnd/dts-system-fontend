@@ -350,9 +350,9 @@ export function Providers({
   // Khôi phục các store từ localStorage sau khi mount.
   // Các store dùng skipHydration để tránh hydration mismatch.
   useEffect(() => {
-    useAuthStore.persist.rehydrate();
-    useExamStore.persist.rehydrate();
-    useLicenseStore.persist.rehydrate();
+    void useAuthStore.persist.rehydrate();
+    void useExamStore.persist.rehydrate();
+    void useLicenseStore.persist.rehydrate();
   }, []);
 
   return (
@@ -364,9 +364,7 @@ export function Providers({
     >
       <QueryClientProvider client={queryClient}>
         <LicenseSessionSync />
-
         {children}
-
         <RAGChatWidget />
 
         <Toaster

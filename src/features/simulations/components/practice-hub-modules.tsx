@@ -20,9 +20,11 @@ type PracticeModule = "theory" | "simulation";
 export function PracticeHubModules({
   license,
   children,
+  learningEntry,
 }: {
   license: LicenseOption;
   children: ReactNode;
+  learningEntry?: Partial<Record<PracticeModule, ReactNode>>;
 }) {
   const id = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -30,6 +32,7 @@ export function PracticeHubModules({
   const setSelection = useSimulationNavigation((state) => state.select);
   const showModules = license.simulationEnabled === true;
   const activeModule = useLearningModule(license.code, showModules);
+
 
   function selectModule(module: PracticeModule) {
     setSelection(license.code, module);
@@ -137,6 +140,7 @@ export function PracticeHubModules({
               aria-labelledby={`${id}-theory-tab`}
               hidden={activeModule !== "theory"}
             >
+              {learningEntry?.theory}
               {children}
             </div>
             <div
@@ -146,22 +150,28 @@ export function PracticeHubModules({
               hidden={activeModule !== "simulation"}
             >
               {activeModule === "simulation" && (
-                <SimulationHubContainer
-                  license={license}
-                  actions={{
-                    random: () => router.push(simulationExamRoutes.preparation),
-                    presets: () => router.push(simulationExamRoutes.presets),
-                    chapters: () => router.push(simulationRoutes.chapters),
-                    review: () => router.push(simulationRoutes.reviewNeeded),
-                    bookmarks: () => router.push(simulationRoutes.bookmarks),
-                    guide: () => router.push(simulationRoutes.guide),
-                  }}
-                />
+                <>
+                  {learningEntry?.simulation}
+                  <SimulationHubContainer
+                    license={license}
+                    actions={{
+                      random: () => router.push(simulationExamRoutes.preparation),
+                      presets: () => router.push(simulationExamRoutes.presets),
+                      chapters: () => router.push(simulationRoutes.chapters),
+                      review: () => router.push(simulationRoutes.reviewNeeded),
+                      bookmarks: () => router.push(simulationRoutes.bookmarks),
+                      guide: () => router.push(simulationRoutes.guide),
+                    }}
+                  />
+                </>
               )}
             </div>
           </>
         ) : (
-          children
+          <>
+            {learningEntry?.theory}
+            {children}
+          </>
         )}
       </main>
     </div>

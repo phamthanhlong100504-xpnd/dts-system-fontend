@@ -39,7 +39,7 @@ export const licenseCatalogKeys = {
 export function useLicenseCatalog() {
   return useQuery({
     queryKey: licenseCatalogKeys.all,
-    queryFn: getLicenseCatalog,
+    queryFn: () => getLicenseCatalog(),
     staleTime: 60 * 1000,
     retry: 1,
     refetchOnWindowFocus: true,

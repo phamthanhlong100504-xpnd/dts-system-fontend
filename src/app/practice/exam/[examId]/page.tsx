@@ -33,6 +33,7 @@ import {
 
 import { ExplanationPanel } from "@/features/practice/components/question-session/explanation-panel";
 
+import { questionSessionStyles } from "@/features/practice/components/question-session/question-session-presentation";
 import { QuestionSessionShell } from "@/features/practice/components/question-session/question-session-shell";
 
 import {
@@ -428,6 +429,7 @@ function QuestionSession() {
 
   const status =
     session?.status;
+  const isAdaptive = session?.mode === "ADAPTIVE";
 
   useEffect(
     () => {
@@ -437,13 +439,14 @@ function QuestionSession() {
         status ===
           "TIMEOUT"
       ) {
-        router.replace(
-          `/practice/result/${examId}`
-        );
+        const aiExecution = new URLSearchParams(window.location.search).get("aiExecution");
+        const linkedExecution = isAdaptive && aiExecution === examId && /^[a-f0-9-]{36}$/i.test(aiExecution);
+        router.replace(linkedExecution ? `/practice/ai/executions/${aiExecution}/result` : `/practice/result/${examId}`);
       }
     },
     [
       examId,
+      isAdaptive,
       router,
       status,
     ]
@@ -632,8 +635,7 @@ function QuestionSessionContent({
     session.status;
 
   const isPractice =
-    session.mode ===
-    "PRACTICE";
+    session.mode === "PRACTICE" || session.mode === "ADAPTIVE";
 
   const isPaused =
     status ===
@@ -1271,12 +1273,12 @@ function QuestionSessionContent({
     );
 
   return (
-    <div className="font-dts min-h-screen bg-[#f7f6fb] text-[#101828]">
+    <div className={questionSessionStyles.page}>
       {/* ===================================================== */}
       {/* Session Header                                        */}
       {/* ===================================================== */}
 
-      <header className="sticky top-0 z-40 border-b border-[#e1e2ec] bg-white">
+      <header className={questionSessionStyles.header}>
         <div className="grid h-[64px] w-full grid-cols-[1fr_auto_1fr] items-center px-6 lg:px-[38px]">
           {/* Left */}
           <div className="flex items-center justify-start">
@@ -1297,7 +1299,7 @@ function QuestionSessionContent({
 
           {/* Center */}
           <div className="flex min-w-0 items-center justify-center gap-2.5">
-            <h1 className="truncate text-[16px] font-bold text-[#27364f]">
+            <h1 className={questionSessionStyles.title}>
               Thi thử hạng{" "}
               {
                 session.examType
@@ -1403,12 +1405,12 @@ function QuestionSessionContent({
         {/* Question card                                       */}
         {/* =================================================== */}
 
-        <section className="flex min-h-[560px] flex-col rounded-[16px] border border-[#dedfea] bg-white p-6 shadow-[0_4px_14px_rgba(31,41,55,0.055)] lg:p-7">
+        <section className={questionSessionStyles.questionCard}>
           {/* Question metadata */}
           <div className="relative flex min-h-9 w-full items-center">
             {/* Left: question number */}
             <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-[7px] bg-[#eaf1ff] px-3 py-1.5 text-[12.5px] font-bold uppercase text-[#0758d9]">
+              <span className={questionSessionStyles.questionNumber}>
                 Câu{" "}
                 {currentIndex + 1} /{" "}
                 {questions.length}
@@ -1473,7 +1475,7 @@ function QuestionSessionContent({
           </div>
 
           {/* Question title */}
-          <h2 className="mt-8 w-full text-left text-[16px] font-bold leading-[1.6] text-[#101828]">
+          <h2 className={cn("mt-8", questionSessionStyles.questionTitle)}>
             {question.questionText}
           </h2>
 
@@ -1600,7 +1602,7 @@ function QuestionSessionContent({
                   currentIndex - 1
                 )
               }
-              className="flex h-9 items-center gap-2 rounded-[9px] bg-[#f0f1f7] px-4 text-[13.5px] font-semibold text-[#344054] transition hover:bg-[#e8eaf2] disabled:cursor-not-allowed disabled:opacity-40"
+              className={questionSessionStyles.previous}
             >
               <ArrowLeft className="size-3.5" />
               Câu trước
@@ -1643,7 +1645,7 @@ function QuestionSessionContent({
                   currentIndex + 1
                 )
               }
-              className="flex h-9 items-center gap-2 rounded-[9px] bg-[#0758d9] px-4 text-[13.5px] font-semibold text-white shadow-[0_2px_5px_rgba(7,88,217,0.16)] transition hover:bg-[#064fc3] disabled:cursor-not-allowed disabled:opacity-40"
+              className={questionSessionStyles.next}
             >
               Câu tiếp
 
@@ -1657,10 +1659,10 @@ function QuestionSessionContent({
         {/* =================================================== */}
 
         <aside className="self-start lg:sticky lg:top-[84px]">
-          <div className="rounded-[16px] border border-[#dedfea] bg-white px-5 py-[22px] shadow-[0_4px_14px_rgba(31,41,55,0.055)]">
+          <div className={questionSessionStyles.navigator}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-[17px] font-bold text-[#101828]">
+                <h3 className={questionSessionStyles.navigatorTitle}>
                   Danh sách câu hỏi
                 </h3>
 

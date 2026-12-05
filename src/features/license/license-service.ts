@@ -29,8 +29,8 @@ export interface LicenseCatalogItem {
   simulationProgressScope?: string | null;
 }
 
-export async function getLicenseCatalog(): Promise<LicenseCatalogItem[]> {
-  return practiceApi.get<LicenseCatalogItem[]>("/v1/exams/license-catalog");
+export async function getLicenseCatalog(options?: { signal?: AbortSignal }): Promise<LicenseCatalogItem[]> {
+  return practiceApi.get<LicenseCatalogItem[]>("/v1/exams/license-catalog", options);
 }
 
 export interface UserLicenseResponse {

@@ -68,7 +68,7 @@ export function useSimulationGuide(scope: SimulationScope) {
       void client
         .fetchQuery({
           queryKey: licenseCatalogKeys.all,
-          queryFn: getLicenseCatalog,
+          queryFn: () => getLicenseCatalog(),
           staleTime: 0,
         })
         .catch(() => {});

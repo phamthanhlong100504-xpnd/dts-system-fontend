@@ -720,7 +720,7 @@ export function useFinishExam() {
           storageKey
         ) === "true";
 
-      if (!alreadyLogged) {
+      if (!alreadyLogged && result.mode !== "ADAPTIVE") {
         try {
           const startedAt =
             result.startedAt
@@ -831,9 +831,9 @@ export function useFinishExam() {
           : "Đã nộp bài"
       );
 
-      router.push(
-        `/practice/result/${examKey}`
-      );
+      const aiExecution = new URLSearchParams(window.location.search).get("aiExecution");
+      const linkedExecution = result.mode === "ADAPTIVE" && aiExecution === examKey && /^[a-f0-9-]{36}$/i.test(aiExecution);
+      router.push(linkedExecution ? `/practice/ai/executions/${aiExecution}/result` : `/practice/result/${examKey}`);
     },
 
     onError: (error) => {

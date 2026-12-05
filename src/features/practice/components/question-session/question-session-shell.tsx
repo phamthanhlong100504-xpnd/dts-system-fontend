@@ -2,13 +2,15 @@ import type { ReactNode } from "react";
 
 interface QuestionSessionShellProps {
   children: ReactNode;
+  as?: "main" | "div";
 }
 
 export function QuestionSessionShell({
   children,
+  as: Container = "main",
 }: QuestionSessionShellProps) {
   return (
-    <main
+    <Container
       className="
         mx-auto
         grid
@@ -23,6 +25,6 @@ export function QuestionSessionShell({
       "
     >
       {children}
-    </main>
+    </Container>
   );
 }
