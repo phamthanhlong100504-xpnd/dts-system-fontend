@@ -78,6 +78,7 @@ export function canAdmin(access: AdminAccess | null, resource: string, action: s
 
 export function canReadAdminPage(access: AdminAccess | null, id: string): boolean {
   if (!canEnterCurrentAdmin(access)) return false;
+  if (id === "simulation-chapters") return canReadAdminPage(access, "simulation-scenarios");
   if(access?.capabilities)return validCapabilityGrant(access.capabilities,access.actorId)&&access.capabilities.pages[id]===true;
   switch (id) {
     case "dashboard":
