@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { RequireAuth } from "@/components/require-auth";
+import { LearningEntry } from "@/features/learning-intelligence/workspace/learning-entry";
 import { PracticeHubModules } from "@/features/simulations/components/practice-hub-modules";
 import { useLicenseByCode } from "@/features/license/use-license";
 import { useMe } from "@/features/auth/use-auth";
@@ -490,7 +491,14 @@ function PracticeHub({
 
   return (
     <>
-      <PracticeHubModules key={license.code} license={license}>
+      <PracticeHubModules
+        key={license.code}
+        license={license}
+        learningEntry={{
+          theory: <LearningEntry domain="theory" />,
+          simulation: <LearningEntry domain="simulation" />,
+        }}
+      >
         {canResume &&
           activeExam && (
             <section className="mt-6">

@@ -52,6 +52,8 @@ instance.interceptors.response.use(
 export const learningIntelligenceApi = {
   get: <T>(url: string, config?: AxiosRequestConfig) =>
     instance.get<T>(url, config).then((res) => res.data as T),
+  put: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    instance.put<T>(url, data, config).then((res) => res.data as T),
   post: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
     instance.post<T>(url, data, config).then((res) => res.data as T),
 };

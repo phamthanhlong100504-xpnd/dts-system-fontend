@@ -91,6 +91,7 @@ export async function getCriticalQuestions(licenseClass?: string) {
 /* ==================== EXAM / PRACTICE SESSION ==================== */
 
 export type ExamMode = "EXAM" | "PRACTICE";
+export type ExamSessionMode = ExamMode | "ADAPTIVE";
 
 export type ExamStatus =
   | "IN_PROGRESS"
@@ -153,7 +154,7 @@ export interface ExamSessionResponse {
 
   expiresAt?: string | null;
 
-  mode?: ExamMode;
+  mode?: ExamSessionMode;
   questions?: Question[];
   startedAt?: string;
 
@@ -247,7 +248,7 @@ export interface ExamResultResponse {
   score?: number;
   passed?: boolean;
 
-  mode?: ExamMode;
+  mode?: ExamSessionMode;
   durationMinutes?: number;
 
   answers?: ExamAnswerResult[];
@@ -345,9 +346,9 @@ export async function getActiveExam(
   return data as ActiveExamResponse | null;
 }
 
-export async function getExamSession(examId: string) {
+export async function getExamSession(examId: string, signal?: AbortSignal) {
   const data = await practiceApi.get<unknown>(
-    `/v1/exams/${examId}`
+    `/v1/exams/${examId}`, { signal }
   );
 
   return data as ExamSessionResponse;
@@ -426,9 +427,9 @@ export async function finishExam(examId: string) {
   return data as ExamResultResponse;
 }
 
-export async function getExamResult(examId: string) {
+export async function getExamResult(examId: string, signal?: AbortSignal) {
   const data = await practiceApi.get<unknown>(
-    `/v1/exams/${examId}/result`
+    `/v1/exams/${examId}/result`, { signal }
   );
 
   return data as ExamResultResponse;

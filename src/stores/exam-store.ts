@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import type {
-  ExamMode,
+  ExamSessionMode,
   ExamSessionResponse,
   ExamStatus,
   Question,
@@ -21,7 +21,7 @@ export interface AnswerFeedback {
 
 interface ExamState {
   examId: string | null;
-  mode: ExamMode | null;
+  mode: ExamSessionMode | null;
   examType: string;
 
   totalQuestions: number;

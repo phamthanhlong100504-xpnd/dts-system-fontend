@@ -113,7 +113,7 @@ export function useLogout() {
 export function useMe() {
   return useQuery({
     queryKey: authKeys.me,
-    queryFn: fetchMe,
+    queryFn: () => fetchMe(),
     staleTime: 5 * 60_000,
   });
 }

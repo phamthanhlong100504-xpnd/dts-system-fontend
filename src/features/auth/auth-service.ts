@@ -35,9 +35,10 @@ export async function logout() {
   }
 }
 
-export async function fetchMe() {
+export async function fetchMe(options?: { signal?: AbortSignal }) {
   return identityApi.get<CurrentUserProfile>(
-    "/v1/users/me"
+    "/v1/users/me",
+    options
   );
 }
 
