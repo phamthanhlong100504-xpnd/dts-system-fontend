@@ -8,7 +8,7 @@ import { useAdminAccess } from '../../foundation/admin-access-provider';
 import { AdminPageState } from '../../foundation/components/admin-page-state';
 import { adminFailure } from '../../foundation/admin-errors';
 import { ActionConfirm } from './action-confirm';
-import { AuthorizedAdminLink } from './operations-workspace';
+import { AuthorizedAdminLink } from './authorized-admin-link';
 import { safePlaybackUrl } from '../rules';
 import { getAdminMediaUsageSource,mayRetireMedia,type MediaUsageSource } from '../media-usage-model';
 export function MediaUsagePanel({mediaId,sourceOverride}:{mediaId:string;sourceOverride?:MediaUsageSource|null}) {

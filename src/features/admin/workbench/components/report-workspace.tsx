@@ -26,7 +26,21 @@ const metricAliases: Record<string, string> = {
   "Watermark Result": "Kết quả cập nhật gần đây",
   "Hoạt động được ghi EXP": "Hoạt động tích lũy điểm",
 };
-const columnAliases: Record<string, string> = { "Nguồn": "Nhóm hoạt động", "Phân hệ": "Hình thức học", "Mã học viên ẩn danh": "Mã học viên" };
+type ReportTab = "results" | "progress" | "exp";
+const tableTitles: Record<ReportTab, string> = {
+  results: "Kết quả theo loại bài thi", progress: "Tiến độ theo chương", exp: "Xếp hạng học viên",
+};
+const resultColumnAliases: Record<string, string> = {
+  "Nguồn": "Loại bài thi", "Số phiên": "Lượt thi hoàn thành", "Phiên đạt": "Lượt thi đạt",
+};
+const columnAliases: Record<string, string> = { "Phân hệ": "Hình thức học", "Mã học viên ẩn danh": "Mã học viên" };
+const examTypeLabels = new Map([
+  ["THEORY/PRESET_EXAM", "Thi lý thuyết theo bộ đề"],
+  ["THEORY/RANDOM_EXAM", "Thi lý thuyết đề ngẫu nhiên"],
+  ["THEORY/OFFICIAL_EXAM", "Thi lý thuyết chính thức"],
+  ["SIMULATION/SIM_PRESET_EXAM", "Thi mô phỏng theo bộ đề"],
+  ["SIMULATION/SIM_RANDOM_EXAM", "Thi mô phỏng đề ngẫu nhiên"],
+]);
 const valueAliases: Record<string, string> = {
   THEORY: "Lý thuyết", SIMULATION: "Mô phỏng", PASSED: "Đạt", FAILED: "Chưa đạt",
   RANDOM: "Đề ngẫu nhiên", PRESET: "Bộ đề có sẵn", OFFICIAL: "Thi chính thức",
@@ -36,7 +50,7 @@ const valueAliases: Record<string, string> = {
 };
 const displayValue = (value: string) => valueAliases[value] ?? value;
 
-export function ReportPanel({ report }: { report: Report }) {
+export function ReportPanel({ report, tab }: { report: Report; tab: ReportTab }) {
   const { access } = useAdminAccess();
   if (report.dataStatus === "UNAVAILABLE") {
     const needsLicense = report.warnings.some(w => w.includes("Chọn hạng GPLX"));
@@ -45,7 +59,9 @@ export function ReportPanel({ report }: { report: Report }) {
   }
   const metrics = report.metrics.filter(m => m.value !== null);
   const visibleColumnIndexes = report.columns.map((_, i) => i).filter(i =>
-    report.rows.some(row => Boolean(row.cells[i]?.trim()) && row.cells[i] !== "Chưa tính được"));
+    tab === "results" || report.rows.some(row => Boolean(row.cells[i]?.trim()) && row.cells[i] !== "Chưa tính được"));
+  const headings = tab === "results" ? resultColumnAliases : columnAliases;
+  const examTypeColumn = tab === "results" ? report.columns.indexOf("Nguồn") : -1;
   const haveDetails = visibleColumnIndexes.length > 0 && report.rows.length > 0;
   const hasAction = report.rows.some(row => row.href && row.href.startsWith("/admin/") && (() => { const page = findAdminPage(row.href!); return page && canReadAdminPage(access, page.id); })());
   return <div className={styles.reportBody} data-testid="admin-business-report">
@@ -60,13 +76,13 @@ export function ReportPanel({ report }: { report: Report }) {
     {report.series?.map(series => <SeriesChart key={series.id} series={series} />)}
     {report.breakdowns?.map(breakdown => <BreakdownTable key={breakdown.id} data={breakdown} />)}
     {haveDetails && <section className={styles.sectionCard}>
-      <div className={styles.cardHeading}><h3>{report.columns.includes("Chương") ? "Tiến độ theo chương" : report.columns.includes("Hạng") ? "Xếp hạng học viên" : "Kết quả theo nhóm"}</h3></div>
+      <div className={styles.cardHeading}><h3>{tableTitles[tab]}</h3></div>
       <div className={styles.tableScroll}><table className={styles.dataTable}>
-        <thead><tr>{visibleColumnIndexes.map(i => <th scope="col" key={i}>{columnAliases[report.columns[i]] ?? report.columns[i]}</th>)}{hasAction && <th scope="col">Thao tác</th>}</tr></thead>
+        <thead><tr>{visibleColumnIndexes.map(i => <th scope="col" key={i}>{headings[report.columns[i]] ?? report.columns[i]}</th>)}{hasAction && <th scope="col">Thao tác</th>}</tr></thead>
         <tbody>{report.rows.map(row => {
           const page = row.href?.startsWith("/admin/") ? findAdminPage(row.href) : null;
           const allowLink = Boolean(page && canReadAdminPage(access, page.id));
-          return <tr key={row.id}>{visibleColumnIndexes.map(i => <td key={i}>{displayValue(row.cells[i] ?? "")}</td>)}{hasAction && <td>{allowLink && <Link href={row.href!} className={styles.tableLink}>Xem</Link>}</td>}</tr>;
+          return <tr key={row.id}>{visibleColumnIndexes.map(i => <td key={i}>{i === examTypeColumn ? examTypeLabels.get(row.cells[i] ?? "") ?? "Loại bài thi khác" : displayValue(row.cells[i] ?? "")}</td>)}{hasAction && <td>{allowLink && <Link href={row.href!} className={styles.tableLink}>Xem</Link>}</td>}</tr>;
         })}</tbody>
       </table></div>
     </section>}
@@ -78,7 +94,7 @@ export function ReportWorkspace({ sourceOverride }: { sourceOverride?: Operation
   const { access, error } = useAdminAccess();
   const source = sourceOverride === undefined ? getAdminOperationsSource() : sourceOverride;
   const ready = Boolean(source && access?.actorId === source.actorId && !error);
-  const [tab, setTab] = useState<"results" | "progress" | "exp">("results");
+  const [tab, setTab] = useState<ReportTab>("results");
   const [draft, setDraft] = useState<ReportFilter>(defaultReportFilter);
   const [filter, setFilter] = useState<ReportFilter>(defaultReportFilter);
   const [problem, setProblem] = useState("");
@@ -153,7 +169,7 @@ export function ReportWorkspace({ sourceOverride }: { sourceOverride?: Operation
       {(["results", "progress", "exp"] as const).map(key => <TabsContent key={key} value={key} className="pt-4">
         {query.isError ? <AdminPageState state="error" error={query.error} onRetry={() => void query.refetch()} /> :
           ready && query.isFetching ? <AdminPageState state="loading" /> :
-          ready && query.data ? <ReportPanel report={query.data} /> :
+          ready && query.data ? <ReportPanel report={query.data} tab={key} /> :
           <AdminPageState state="empty" title="Chưa có số liệu được xác nhận" />}
       </TabsContent>)}
     </Tabs>

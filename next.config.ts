@@ -10,16 +10,11 @@ const nextConfig: NextConfig = {
         destination: "/admin/simulations/scenarios",
         permanent: false,
       },
-      {
-        source: "/admin/operations/audit",
-        destination: "/admin/audit-logs",
+      ...["/admin/system-monitoring", "/admin/audit-logs", "/admin/operations", "/admin/operations/audit"].map(source => ({
+        source,
+        destination: "/admin/reports",
         permanent: false,
-      },
-      {
-        source: "/admin/operations",
-        destination: "/admin/audit-logs",
-        permanent: false,
-      },
+      })),
     ];
   },
   // API proxy: browser gọi cùng origin (/api/...), Next server proxy sang API Gateway hoặc direct service.

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { emptyFilter, type Options,type Filter, type LinkedItem, type ResourceSource, type Snapshot } from '../model';
 import { checkSelection, moveItem } from '../rules';
-import {AuthorizedAdminLink} from './operations-workspace';
+import {AuthorizedAdminLink} from './authorized-admin-link';
 import { AssetPreview } from './asset-preview';
 import { AdminPageState } from '../../foundation/components/admin-page-state';
 export function OrderedPicker({source,snapshot,value,options,disabled,onChange}:{source:ResourceSource|null;snapshot:Snapshot|null;value:LinkedItem[];options:Options;disabled:boolean;onChange:(value:LinkedItem[])=>void}){

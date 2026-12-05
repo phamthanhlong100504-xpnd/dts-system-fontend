@@ -14,7 +14,7 @@ import {useAdminAccess} from '../../foundation/admin-access-provider';
 import {adminFailure} from '../../foundation/admin-errors';
 import {dateRangeProblem} from '../operations-model';
 import {getAdminReleaseSource,releaseLabel,validRelease,type ReleaseAction,type ReleaseFilter,type ReleaseSource,type ReleasableVersion} from '../release-model';
-import {AuthorizedAdminLink} from './operations-workspace';
+import {AuthorizedAdminLink} from './authorized-admin-link';
 import {ActionConfirm} from './action-confirm';
 import {ReleaseEvidencePanel} from '../../content/release-evidence-panel';
 import {ReleaseWorkflowPanel} from '../../content/release-workflow-panel';

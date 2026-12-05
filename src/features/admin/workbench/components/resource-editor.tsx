@@ -5,7 +5,7 @@ import {EditorialFields} from './editorial-fields';
 import {ContentTreePreview} from './content-tree-preview';
 import {LifecyclePanel} from './lifecycle-panel';
 import type {LifecycleKind} from '../lifecycle-model';
-import {AuthorizedAdminLink} from './operations-workspace';
+import {AuthorizedAdminLink} from './authorized-admin-link';
 import {ActionConfirm} from './action-confirm';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
