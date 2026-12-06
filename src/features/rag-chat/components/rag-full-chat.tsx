@@ -22,6 +22,7 @@ import { QuestionDetailCard } from "./question-detail-card";
 export function RAGFullChat() {
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const {
     messages,
@@ -40,6 +41,11 @@ export function RAGFullChat() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
+
+  const handleNewQuestion = () => {
+    clearChat();
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
 
   const handleSend = () => {
     if (!inputText.trim() || isLoading) return;
@@ -108,8 +114,16 @@ export function RAGFullChat() {
           </div>
 
           {/* Card Lịch sử hỏi đáp theo từng câu hỏi */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex-1 min-h-0 flex flex-col gap-3">
-            <div className="flex items-center justify-between shrink-0">
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs flex-1 min-h-0 flex flex-col gap-3">
+            <Button
+              type="button"
+              onClick={handleNewQuestion}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-2xl h-10 text-xs font-semibold shadow-xs shrink-0 cursor-pointer"
+            >
+              <Plus className="size-4 mr-1.5" /> Tạo câu hỏi mới
+            </Button>
+
+            <div className="flex items-center justify-between shrink-0 pt-1">
               <div className="flex items-center gap-1.5">
                 <History className="size-3.5 text-slate-400" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -296,6 +310,7 @@ export function RAGFullChat() {
           <div className="p-4 bg-white border-t border-slate-200 shrink-0">
             <div className="flex items-end gap-3 bg-slate-50 border border-slate-300 rounded-2xl p-2 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
               <textarea
+                ref={inputRef}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value.slice(0, 500))}
                 onKeyDown={handleKeyDown}

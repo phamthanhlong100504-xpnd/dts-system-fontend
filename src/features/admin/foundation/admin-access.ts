@@ -94,7 +94,8 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
     case "simulation-guide":
     case "settings": return true; // Existing role-guarded screens; no new capability granted.
     case "media":
-    case "content-releases": return true; // Admin metadata / explicitly blocked release shell; no new write capability.
+    case "content-releases":
+    case "ai-usage": return true; // Admin metadata / AI usage management.
     default: return false;
   }
 }
