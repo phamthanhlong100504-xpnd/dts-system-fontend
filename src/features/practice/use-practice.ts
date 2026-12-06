@@ -30,8 +30,6 @@ import {
   type SubmitAnswerRequest,
 } from "./practice-service";
 
-import { logStudySession } from "@/features/progress/progress-service";
-import { progressKeys } from "@/features/progress/use-progress";
 import { ApiError } from "@/lib/api";
 import { useExamStore } from "@/stores/exam-store";
 
@@ -704,99 +702,13 @@ export function useFinishExam() {
   return useMutation({
     mutationFn: finishExam,
 
-    onSuccess: async (
+    onSuccess: (
       result,
       examId
     ) => {
       const examKey =
         result.examId ??
         examId;
-
-      const storageKey =
-        `dts_logged_${examKey}`;
-
-      const alreadyLogged =
-        sessionStorage.getItem(
-          storageKey
-        ) === "true";
-
-      if (!alreadyLogged) {
-        try {
-          const startedAt =
-            result.startedAt
-              ? new Date(
-                  result.startedAt
-                ).getTime()
-              : Date.now();
-
-          const completedAt =
-            result.completedAt
-              ? new Date(
-                  result.completedAt
-                ).getTime()
-              : Date.now();
-
-          const durationSeconds =
-            Math.max(
-              1,
-              Math.round(
-                (
-                  completedAt -
-                  startedAt
-                ) /
-                  1000
-              )
-            );
-
-          await logStudySession({
-            sessionType:
-              result.mode ===
-              "PRACTICE"
-                ? "PRACTICE"
-                : "EXAM",
-
-            examType:
-              result.examType ??
-              "B2",
-
-            mode:
-              result.mode ??
-              "EXAM",
-
-            examId:
-              examKey,
-
-            questionsCount:
-              result.totalQuestions ??
-              25,
-
-            correctCount:
-              result.correctCount ??
-              0,
-
-            wrongCount:
-              result.wrongCount ??
-              0,
-
-            durationSeconds,
-          });
-
-          sessionStorage.setItem(
-            storageKey,
-            "true"
-          );
-
-          void queryClient.invalidateQueries({
-            queryKey:
-              progressKeys.dashboard,
-          });
-        } catch (error) {
-          console.error(
-            "Failed to log progress session:",
-            error
-          );
-        }
-      }
 
       useExamStore
         .getState()
