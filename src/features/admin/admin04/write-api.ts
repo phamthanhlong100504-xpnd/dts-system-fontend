@@ -35,6 +35,11 @@ export async function editPreset(actorId:string,id:string,input:{expectedRevisio
   verify();
   return checkedDetail(data,id);
 }
+export async function deletePreset(actorId:string,id:string):Promise<void>{
+  const verify=actor(actorId);
+  await practiceApi.delete<unknown>(`${root}/${idOk(id)}`);
+  verify();
+}
 export async function updatePresetDuration(actorId:string,id:string,durationMinutes:number):Promise<PresetDetail>{
   const verify=actor(actorId);
   if(!Number.isSafeInteger(durationMinutes)||durationMinutes<1||durationMinutes>300)throw Error('Thời gian làm bài phải từ 1 đến 300 phút.');

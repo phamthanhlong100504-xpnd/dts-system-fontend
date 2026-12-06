@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Bot,
   HelpCircle,
+  Maximize2,
   RefreshCw,
   Send,
   Sparkles,
@@ -29,7 +31,9 @@ export function RAGChatWidget() {
   const user = useAuthStore((state) => state.user);
 
   const isOpen = useRAGStore((state) => state.isOpen);
+  const isPillHidden = useRAGStore((state) => state.isPillHidden);
   const setIsOpen = useRAGStore((state) => state.setIsOpen);
+  const setPillHidden = useRAGStore((state) => state.setPillHidden);
   const autoPrompt = useRAGStore((state) => state.autoPrompt);
 
   const [inputText, setInputText] = useState("");
@@ -79,13 +83,14 @@ export function RAGChatWidget() {
     return null;
   }
 
-  // Ẩn chatbot trên các trang xác thực (login, register, forgot-password...)
+  // Ẩn chatbot trên các trang xác thực hoặc khi đang ở trang toàn màn hình Trợ lý AI
   if (
     pathname?.startsWith("/login") ||
     pathname?.startsWith("/register") ||
     pathname?.startsWith("/forgot-password") ||
     pathname?.startsWith("/reset-password") ||
-    pathname?.startsWith("/verify-email")
+    pathname?.startsWith("/verify-email") ||
+    pathname?.startsWith("/ai-assistant")
   ) {
     return null;
   }
@@ -110,23 +115,34 @@ export function RAGChatWidget() {
 
   return (
     <>
-      {/* 1. Nút Floating Action Button mở Chat (Góc dưới phải) */}
-      {!isOpen && !headerChat && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 group cursor-pointer"
-          aria-label="Mở Trợ lý AI DTS"
-        >
-          <div className="relative">
-            <Bot className="size-5" />
-            <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-emerald-400 border-2 border-indigo-600 animate-pulse" />
-          </div>
-          <span className="text-xs font-bold tracking-wide">Hỏi Giảng viên AI</span>
-          <span className="size-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
-            <Sparkles className="size-3 text-yellow-300" />
-          </span>
-        </button>
+      {/* 1. Nút Floating Action Button mở Chat (Góc dưới phải - chỉ hiện ở trang học viên nếu chưa ẩn) */}
+      {!isOpen && !headerChat && !isPillHidden && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-1 rounded-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 p-1 shadow-xl transition-all duration-200 hover:shadow-2xl">
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+            className="flex items-center gap-2.5 px-3 py-2 text-white cursor-pointer"
+            aria-label="Mở Trợ lý AI DTS"
+          >
+            <div className="relative">
+              <Bot className="size-5" />
+              <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-emerald-400 border-2 border-indigo-600 animate-pulse" />
+            </div>
+            <span className="text-xs font-bold tracking-wide">Hỏi Giảng viên AI</span>
+            <span className="size-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+              <Sparkles className="size-3 text-yellow-300" />
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPillHidden(true)}
+            title="Ẩn nút nổi"
+            aria-label="Ẩn nút Hỏi Giảng viên AI"
+            className="mr-1 rounded-full p-1 text-white/80 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
       )}
 
       {/* 2. Cửa sổ Chat Widget nổi */}
@@ -164,6 +180,15 @@ export function RAGChatWidget() {
             </div>
 
             <div className="flex items-center gap-1">
+              <Link
+                href="/ai-assistant"
+                onClick={closeChat}
+                title="Mở trang Trợ lý AI"
+                aria-label="Mở trang Trợ lý AI"
+                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <Maximize2 className="size-3.5" />
+              </Link>
               <button
                 type="button"
                 onClick={clearChat}

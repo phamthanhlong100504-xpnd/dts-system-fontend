@@ -63,6 +63,13 @@ export async function changeSimulationPreset(who: string, id: string, action: 'd
   return result;
 }
 
+export async function deleteSimulationDraft(who: string, id: string) {
+  const verify = actor(who);
+  if (!uuid(id)) throw Error('Mã bộ đề không hợp lệ.');
+  await contentBuilderApi.delete<void>(`${cb}/exam-sets/${id}`);
+  verify();
+}
+
 export async function pickerScenarios(who: string, bankVersion: string, signal?: AbortSignal) {
   const size = 100;
   const scope = {bankVersion, chapterId: '', query: '', page: 0};

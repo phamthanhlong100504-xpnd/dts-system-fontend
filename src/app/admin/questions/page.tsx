@@ -125,11 +125,11 @@ function AdminQuestionsPageContent() {
   };
 
   const handleArchive = (rawId: string) => {
-    if (!window.confirm("Lưu trữ câu hỏi này? Các bộ đề đang chứa câu hỏi này bên Practice sẽ nhận cảnh báo thay thế.")) return;
+    if (!window.confirm("Lưu trữ câu hỏi này? Câu hỏi sẽ chuyển sang trạng thái chỉ xem và ngừng sử dụng cho lượt thi mới.")) return;
     setBusyId(rawId);
     archiveMutation.mutate(rawId, {
       onSuccess: () => {
-        toast.success("Đã lưu trữ câu hỏi & đồng bộ dữ liệu sang Practice.");
+        toast.success("Đã chuyển câu hỏi sang trạng thái Lưu trữ.");
         setBusyId(null);
       },
       onError: (err) => {
@@ -289,7 +289,7 @@ function AdminQuestionsPageContent() {
                               >
                                 {q.rawId && viewingId === q.rawId ? "Thu gọn" : "Xem chi tiết"}
                               </Button>
-                              {q.rawId && (can("questions", "update") || can("questions", "delete")) && (
+                              {q.rawId && q.status !== "ARCHIVED" && (can("questions", "update") || can("questions", "delete")) && (
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
                                     <Button type="button" variant="ghost" size="icon-sm" aria-label={`Thao tác câu hỏi ${q.id}`}>
@@ -315,7 +315,7 @@ function AdminQuestionsPageContent() {
                                     {can("questions", "delete") && (
                                       <DropdownMenuItem
                                         variant="destructive"
-                                        disabled={deletingId === q.rawId || q.status === "PUBLISHED" || q.status === "ARCHIVED"}
+                                        disabled={deletingId === q.rawId || q.status === "PUBLISHED"}
                                         onSelect={() => handleDelete(q.rawId, q.title)}
                                       >
                                         <Trash2 />Xóa

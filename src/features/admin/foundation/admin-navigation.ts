@@ -76,9 +76,7 @@ export function isAdminTheoryPath(pathname: string): boolean {
 }
 
 export function usesAdminHeaderChat(pathname: string): boolean {
-  return isAdminTheoryPath(pathname)
-    || matchesAdminPath(pathname, "/admin/simulations")
-    || matchesAdminPath(pathname, "/admin/simulation-guide");
+  return matchesAdminPath(pathname, "/admin");
 }
 
 export function visibleAdminNavigation(access: AdminAccess | null): AdminNavGroup[] {
