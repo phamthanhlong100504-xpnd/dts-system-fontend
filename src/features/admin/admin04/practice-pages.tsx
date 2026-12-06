@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {AlertTriangle,CheckCircle2,ChevronDown,Loader2,Plus,Search} from 'lucide-react';
+import {AlertTriangle,CheckCircle2,ChevronDown,Loader2,Plus,Search,Trash2} from 'lucide-react';
+import {toast} from 'sonner';
 import {useAdminAccess} from '../foundation/admin-access-provider';
 import {AdminPageState} from '../foundation/components/admin-page-state';
 import {AdminPageHeader} from '../foundation/components/admin-page-header';
@@ -11,7 +12,7 @@ import {Input} from '@/components/ui/input';
 import {Badge} from '@/components/ui/badge';
 import {useLicenseCatalog} from '@/features/license/use-license';
 import {listPractice,detailPractice} from './read-api';
-import {getAffectedPresets,getPresetBatch,resolveAffectedPreset,startPresetBatch} from './write-api';
+import {deletePreset,getAffectedPresets,getPresetBatch,resolveAffectedPreset,startPresetBatch} from './write-api';
 import {canReplaceAffectedPreset,type PresetBatch} from './write-contract';
 import {PresetWorkflow} from './preset-workflow';
 import styles from '@/features/admin/admin-business-pages.module.css';
@@ -65,6 +66,7 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
  const [archivedDraft, setArchivedDraft] = useState<Filter>({ ...initial, licenseClass: initialLicense, status: 'ARCHIVED' });
  const [archivedFilter, setArchivedFilter] = useState<Filter>({ ...initial, licenseClass: initialLicense, status: 'ARCHIVED' });
  const [resolvingId, setResolvingId] = useState<string | null>(null);
+ const [deletingId, setDeletingId] = useState<string | null>(null);
  const [resolveError, setResolveError] = useState('');
  const [showAffected, setShowAffected] = useState(false);
  const permitted = Boolean(access && !error && can('practice-exam-sets', 'read'));
@@ -120,6 +122,24 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
    setResolveError(err instanceof Error ? err.message : 'Xử lý bộ đề thất bại.');
   } finally {
    setResolvingId(null);
+  }
+ };
+
+ const handleDeleteDraft = async (presetId: string, presetTitle: string) => {
+  if (!who || deletingId) return;
+  if (!window.confirm(`Xóa bản nháp "${presetTitle}"? Hành động này không thể hoàn tác.`)) return;
+  setDeletingId(presetId);
+  try {
+   await deletePreset(who, presetId);
+   toast.success('Đã xóa bản nháp bộ đề.');
+   await Promise.all([
+    qc.invalidateQueries({ queryKey: ['admin', 'admin04', 'practice'] }),
+    qc.invalidateQueries({ queryKey: ['admin', 'admin04', 'affected-presets'] }),
+   ]);
+  } catch (err) {
+   toast.error(err instanceof Error ? err.message : 'Xóa bản nháp thất bại.');
+  } finally {
+   setDeletingId(null);
   }
  };
 
@@ -294,7 +314,22 @@ export function PracticeAdmin04List({ initialLicense = '' }: { initialLicense?: 
         {x.versionNumbers.length > 1 && <span className="block text-xs text-muted-foreground">Các bản: {x.versionNumbers.join(', ')}</span>}
        </td>
        <td role="cell" data-label="Cập nhật">{format(x.updatedAt)}</td>
-       <td role="cell"><Link className="font-semibold text-primary hover:underline" href={`/admin/practice-exam-sets/${encodeURIComponent(x.id)}`}>Chi tiết</Link></td>
+       <td role="cell">
+        <div className="flex items-center gap-3">
+         <Link className="font-semibold text-primary hover:underline" href={`/admin/practice-exam-sets/${encodeURIComponent(x.id)}`}>Chi tiết</Link>
+         {x.status === 'DRAFT' && can('practice-exam-sets', 'update') && (
+          <button
+           type="button"
+           disabled={deletingId === x.id}
+           onClick={() => void handleDeleteDraft(x.id, x.title)}
+           className="inline-flex items-center gap-1 text-xs font-semibold text-destructive hover:underline disabled:opacity-50 cursor-pointer"
+          >
+           <Trash2 className="size-3.5" aria-hidden="true" />
+           {deletingId === x.id ? 'Đang xóa…' : 'Xóa'}
+          </button>
+         )}
+        </div>
+       </td>
       </tr>)}
       {list.isSuccess && !list.data?.items.length && <tr role="row"><td role="cell" colSpan={6} className={styles.emptyPanel}>Không có bộ đề hiện hành phù hợp với bộ lọc.</td></tr>}</tbody>
      </table>

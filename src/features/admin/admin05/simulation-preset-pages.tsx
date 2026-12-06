@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useState} from 'react';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {ArrowDown, ArrowUp, Plus, Shuffle, X} from 'lucide-react';
+import {ArrowDown, ArrowUp, Plus, Shuffle, Trash2, X} from 'lucide-react';
 import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -14,7 +14,7 @@ import {AdminPageHeader} from '../foundation/components/admin-page-header';
 import {AdminPageState} from '../foundation/components/admin-page-state';
 import {Gate, Nav, Pager, QueryView} from './read-pages';
 import {
-  changeSimulationPreset, chapters, current, pickerScenarios, presetDetail, presets, saveSimulationDraft,
+  changeSimulationPreset, chapters, current, deleteSimulationDraft, pickerScenarios, presetDetail, presets, saveSimulationDraft,
 } from './read-api';
 import {DEFAULT_PRESET_QUOTA, type Bank, type Preset, type Scenario} from './read-contract';
 import {fillSimulationPreset} from './simulation-preset-picker';
@@ -24,7 +24,7 @@ const resource = 'simulation-exam-sets';
 const base = '/admin/simulations/exam-sets';
 const namespace = ['admin', 'admin05'] as const;
 const statuses: Record<string, string> = {
-  DRAFT: 'Bản nháp', PUBLISHED: 'Đã công bố', ARCHIVED: 'Đã lưu trữ',
+  DRAFT: 'Bản nháp', PUBLISHED: 'Đang công bố', ARCHIVED: 'Đã lưu trữ',
 };
 const label = (status: string) => statuses[status] ?? 'Chưa xác định';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Thao tác chưa hoàn tất. Vui lòng thử lại.';
@@ -35,12 +35,28 @@ export function SimulationPresets() {
 
 function PresetList({actor}: {actor: string}) {
   const {can} = useAdminAccess();
+  const cache = useQueryClient();
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState({bankVersion: '', status: '', query: '', page: 0});
+  const [filter, setFilter] = useState({bankVersion: '', status: 'PUBLISHED', query: '', page: 0});
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const list = useQuery({
     queryKey: [...namespace, 'presets', actor, filter],
     queryFn: ({signal}) => presets(actor, filter, signal), retry: false,
   });
+
+  async function removeDraft(item: Preset) {
+    if (deletingId || !window.confirm(`Xóa bản nháp "${item.title}"? Hành động này không thể hoàn tác.`)) return;
+    setDeletingId(item.presetVersionId);
+    try {
+      await deleteSimulationDraft(actor, item.presetVersionId);
+      await cache.invalidateQueries({queryKey: [...namespace, 'presets', actor]});
+      toast.success('Đã xóa bản nháp đề thi mô phỏng.');
+    } catch (cause) {
+      toast.error(message(cause));
+    } finally {
+      setDeletingId(null);
+    }
+  }
   return <div className={styles.page}>
     <AdminPageHeader title="Quản lý đề thi mô phỏng" actions={can(resource, 'create') &&
       <Button asChild><Link href={`${base}/create`}><Plus aria-hidden="true"/>Tạo đề thi mới</Link></Button>}/>
@@ -74,9 +90,24 @@ function PresetList({actor}: {actor: string}) {
             <td className="p-4">{item.totalScenarios}/10</td>
             <td className="p-4">{item.maxTotalScore} / {item.passingScore}</td>
             <td className="p-4">{label(item.status)}{item.current ? ' · Đang áp dụng' : ''}</td>
-            <td className="p-4"><Link className={styles.actionLink} href={`${base}/${item.presetVersionId}`}>
-              {item.status === 'DRAFT' && can(resource, 'update') ? 'Biên tập' : 'Chi tiết'}
-            </Link></td>
+            <td className="p-4">
+              <div className="flex items-center gap-3">
+                <Link className={styles.actionLink} href={`${base}/${item.presetVersionId}`}>
+                  {item.status === 'DRAFT' && can(resource, 'update') ? 'Biên tập' : 'Chi tiết'}
+                </Link>
+                {item.status === 'DRAFT' && can(resource, 'update') && (
+                  <button
+                    type="button"
+                    disabled={deletingId === item.presetVersionId}
+                    onClick={() => void removeDraft(item)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-destructive hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    {deletingId === item.presetVersionId ? 'Đang xóa…' : 'Xóa'}
+                  </button>
+                )}
+              </div>
+            </td>
           </tr>)}
           {!result.content.length && <tr><td colSpan={5} className="p-8 text-center">Không có bộ đề theo bộ lọc.</td></tr>}</tbody>
         </table>
@@ -148,6 +179,21 @@ function PresetVersion({actor, item, reload}: {actor: string; item: Preset; relo
     } catch (cause) {
       setError(message(cause));
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!item || !window.confirm(`Xóa bản nháp "${item.title}"? Hành động này không thể hoàn tác.`)) return;
+    setError('');
+    setBusy(true);
+    try {
+      await deleteSimulationDraft(actor, item.presetVersionId);
+      await cache.invalidateQueries({queryKey: [...namespace, 'presets', actor]});
+      toast.success('Đã xóa bản nháp đề thi mô phỏng.');
+      router.push(base);
+    } catch (cause) {
+      setError(message(cause));
       setBusy(false);
     }
   }
@@ -282,6 +328,21 @@ function Editor({actor, bank, item, reload}: {actor: string; bank?: Bank; item?:
     }
   }
 
+  async function remove() {
+    if (!item || !window.confirm(`Xóa bản nháp "${item.title}"? Hành động này không thể hoàn tác.`)) return;
+    setError('');
+    setBusy(true);
+    try {
+      await deleteSimulationDraft(actor, item.presetVersionId);
+      await cache.invalidateQueries({queryKey: [...namespace, 'presets', actor]});
+      toast.success('Đã xóa bản nháp đề thi mô phỏng.');
+      router.push(base);
+    } catch (cause) {
+      setError(message(cause));
+      setBusy(false);
+    }
+  }
+
   return <form className="grid gap-6" onSubmit={event => {event.preventDefault(); if (canEdit && ready && dirty && validQuota && title.trim() && !busy) void save();}}>
     <section className={styles.sheet}>
       <label className={styles.field}>Tên đề thi
@@ -362,6 +423,7 @@ function Editor({actor, bank, item, reload}: {actor: string; bank?: Bank; item?:
         {canEdit && <Button type="submit" variant={canPublish ? 'outline' : 'default'}
           disabled={!ready || busy || !dirty || !title.trim() || !validQuota || Boolean(item && !item.editHash)}>Lưu bản nháp</Button>}
         {canPublish && <Button type="button" disabled={busy || !mayPublish || !item.editHash} onClick={() => void publish()}>Công bố</Button>}
+        {item && canEdit && <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove()}><Trash2 aria-hidden="true"/> Xóa bản nháp</Button>}
         {error && reload && <Button type="button" variant="ghost" disabled={busy} onClick={reload}>Tải lại bản nháp</Button>}
       </div>
     </section>

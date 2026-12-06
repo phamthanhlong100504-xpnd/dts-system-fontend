@@ -4,7 +4,7 @@ import styles from './admin-exam-visual.module.css';
 import {useMemo,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {AlertTriangle,ArrowLeft,ArrowRight,CheckCircle2,ChevronDown,FilePlus2,ListChecks,Loader2,Shuffle,Sparkles} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,ArrowRight,CheckCircle2,ChevronDown,FilePlus2,ListChecks,Loader2,Shuffle,Sparkles,Trash2} from 'lucide-react';
 import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -17,6 +17,7 @@ import type {PresetDetail} from './read-contract';
 import {
  createPreset,
  clonePreset,
+ deletePreset,
  editPreset,
  updatePresetDuration,
  savePresetQuestions,
@@ -293,7 +294,8 @@ function PresetWorkflowContent({value,statusLabel}:{value:PresetDetail;statusLab
    </div>
    {isArchived&&latestTargetId&&latestTargetId!==id?<Button asChild variant="outline"><Link href={"/admin/practice-exam-sets/"+encodeURIComponent(latestTargetId)}>Mở phiên bản mới nhất (phiên bản {latestTargetNum})</Link></Button>
     :existingDraft&&existingDraft.id!==id?<Button asChild><Link href={"/admin/practice-exam-sets/"+encodeURIComponent(existingDraft.id)}>Mở bản nháp</Link></Button>
-    :write('create')&&item.status==='PUBLISHED'&&isLatestVersion&&!versions.isPending&&<Button disabled={Boolean(busy)} onClick={()=>{if(window.confirm("Tạo bản nháp phiên bản "+(item.versionNumber+1)+" từ bộ đề đang xem?"))void perform("Tạo bản nháp mới",()=>clonePreset(who,id),true);}}><FilePlus2 aria-hidden="true" /> Tạo bản nháp mới</Button>}
+    :write('create')&&item.status==='PUBLISHED'&&isLatestVersion&&!versions.isPending?<Button disabled={Boolean(busy)} onClick={()=>{if(window.confirm("Tạo bản nháp phiên bản "+(item.versionNumber+1)+" từ bộ đề đang xem?"))void perform("Tạo bản nháp mới",()=>clonePreset(who,id),true);}}><FilePlus2 aria-hidden="true" /> Tạo bản nháp mới</Button>
+    :isDraft&&write('update')?<Button type="button" variant="destructive" disabled={Boolean(busy)} onClick={()=>{if(!window.confirm(`Xóa bản nháp "${item.title}"? Hành động này không thể hoàn tác.`))return;void (async()=>{setBusy('Xóa bản nháp');try{await deletePreset(who,id);toast.success('Đã xóa bản nháp.');await Promise.all([qc.invalidateQueries({queryKey:['admin','admin04','practice']}),qc.invalidateQueries({queryKey:['admin','admin04','affected-presets']})]);router.push('/admin/practice-exam-sets');}catch(e){toast.error(errorText(e));setBusy('');}})();}}><Trash2 aria-hidden="true" /> Xóa bản nháp</Button>:null}
   </header>
 
   {hasAffected && (
