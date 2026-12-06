@@ -63,10 +63,10 @@ async function reports(who:string,tab:'results'|'progress'|'exp',f:ReportFilter,
    resultApi.get<unknown>('/v1/results/admin/analytics/overview',{params,signal}),
    resultApi.get<unknown>('/v1/results/admin/analytics/trends',{params,signal}),
    resultApi.get<unknown>('/v1/results/admin/analytics/breakdown',{params,signal})]);done();if(main.status==='rejected')throw main.reason;
-  const m=meta(main.value,'dts-result'),s=m.data.summary===null?null:object(m.data.summary,'summary');const warnings=[...m.warnings],missing=[...m.missingSources];let trend:Report['trend']=[],rowsData:ReportRow[]=[];
-  if(trends.status==='fulfilled'){const t=meta(trends.value,'dts-result');if(t.data.dailyTrend!==null&&t.data.dailyTrend!==undefined)trend=rows(t.data.dailyTrend,'dailyTrend').map(x=>({date:str(x.date),value:nullableNumber(x.completedAttempts)}));}else{warnings.push('Không tải được xu hướng từ Result.');missing.push('dts-result-trends');}
-  if(groups.status==='fulfilled'){const g=meta(groups.value,'dts-result');if(g.data.items!==null&&g.data.items!==undefined)rowsData=asBreakdown(g.data.items,'result-breakdown');}else{warnings.push('Không tải được bảng phân loại từ Result.');missing.push('dts-result-breakdown');}
-  return report(who,'Result — kết quả thi',{dataStatus:m.status==='READY'&&(trends.status==='rejected'||groups.status==='rejected')?'PARTIAL':m.status,asOf:m.asOf,warnings,missingSources:missing},[
+  const m=meta(main.value,'dts-practice'),s=m.data.summary===null?null:object(m.data.summary,'summary');const warnings=[...m.warnings],missing=[...m.missingSources];let trend:Report['trend']=[],rowsData:ReportRow[]=[];
+  if(trends.status==='fulfilled'){const t=meta(trends.value,'dts-practice');if(t.data.dailyTrend!==null&&t.data.dailyTrend!==undefined)trend=rows(t.data.dailyTrend,'dailyTrend').map(x=>({date:str(x.date),value:nullableNumber(x.completedAttempts)}));}else{warnings.push('Không tải được xu hướng từ Practice.');missing.push('dts-practice-trends');}
+  if(groups.status==='fulfilled'){const g=meta(groups.value,'dts-practice');if(g.data.items!==null&&g.data.items!==undefined)rowsData=asBreakdown(g.data.items,'result-breakdown');}else{warnings.push('Không tải được bảng phân loại từ Practice.');missing.push('dts-practice-breakdown');}
+  return report(who,'Practice — kết quả thi',{dataStatus:m.status==='READY'&&(trends.status==='rejected'||groups.status==='rejected')?'PARTIAL':m.status,asOf:m.asOf,warnings,missingSources:missing},[
    metric('completed','Phiên thi hoàn thành',s?.completedAttempts),metric('passed','Phiên PASSED',s?.passedAttempts),metric('failed','Phiên FAILED',s?.failedAttempts),metric('rate','Tỷ lệ đạt',s?.passRate,'percent'),metric('score','Điểm chuẩn hóa trung bình',s?.averageNormalizedScore,'score'),metric('active','Học viên có thi hợp lệ',s?.activeLearners)],rowsData,['Nguồn','Số phiên','Phiên đạt','Tỷ lệ đạt (%)'],trend);
  }
  if(tab==='progress'){
@@ -91,13 +91,12 @@ async function monitor(who:string,signal?:AbortSignal):Promise<Monitoring>{
  const done=currentActor(who);
  const jobs=[
   {label:'Đồng bộ nội dung',service:'dts-content-builder',call:()=>contentBuilderApi.get<unknown>('/v1/admin/integrations/content-sync',{signal})},
-  {label:'Đồng bộ kết quả',service:'dts-result',call:()=>resultApi.get<unknown>('/v1/results/admin/integrations/result-sync',{signal})},
   {label:'Đồng bộ tiến độ',service:'dts-progress',call:()=>progressApi.get<unknown>('/v1/progress/admin/integrations/progress-sync',{signal})},
   {label:'Media',service:'dts-media',call:()=>mediaApi.get<unknown>('/admin/summary',{signal})}
  ];
  const loaded=await Promise.allSettled(jobs.map(async j=>{const value=meta(await j.call(),j.service);done();return value;}));done();
  const find=(i:number)=>loaded[i].status==='fulfilled'?(loaded[i] as PromiseFulfilledResult<ReturnType<typeof meta>>).value:null;
- const content=find(0),result=find(1),progress=find(2),media=find(3);
+ const content=find(0),progress=find(1),media=find(2);
  const groups:NonNullable<Monitoring['groups']>=[];
  function item(id:'content'|'results'|'media',label:string,sources:Array<ReturnType<typeof meta>|null>,data:Metric[],links:Array<{label:string;href:string}>){
   const good=sources.filter((x):x is ReturnType<typeof meta>=>x!==null),allGood=good.length===sources.length;
@@ -107,11 +106,10 @@ async function monitor(who:string,signal?:AbortSignal):Promise<Monitoring>{
  }
  let contentMetrics:Metric[]=[],mediaMetrics:Metric[]=[];const resultMetrics:Metric[]=[];
  if(content){const rs=rows(content.data.releases,'release sync');contentMetrics=[metric('release','Đợt phát hành trong sổ đồng bộ',rs.reduce((n,r)=>n+num(r.total,'release total'),0)),metric('error','Đợt có lỗi',rs.reduce((n,r)=>n+num(r.with_error,'release error'),0))];}
- if(result){const s=object(result.data.simulationStream,'result sync');resultMetrics.push(metric('resultPending','Sự kiện Result chưa áp dụng',s.pending),metric('resultWatermark','Watermark Result',s.watermark));}
  if(progress){const s=object(progress.data.simulationStream,'progress sync');resultMetrics.push(metric('progressPending','Sự kiện Progress chưa áp dụng',s.pending),metric('progressWatermark','Watermark Progress',s.watermark));}
  if(media)mediaMetrics=[metric('notReady','Media chưa READY',media.data.notReadyCount)];
  item('content','Đồng bộ nội dung',[content],contentMetrics,[{label:'Phát hành & Đồng bộ',href:'/admin/content-releases'}]);
- item('results','Đồng bộ kết quả và tiến độ',[result,progress],resultMetrics,[{label:'Báo cáo tổng hợp',href:'/admin/reports'}]);
+ item('results','Đồng bộ tiến độ',[progress],resultMetrics,[{label:'Báo cáo tổng hợp',href:'/admin/reports'}]);
  item('media','Trạng thái Media',[media],mediaMetrics,[{label:'Thư viện Media',href:'/admin/media'}]);
  const metaTimes=groups.map(x=>x.asOf).filter((x):x is string=>x!==null).sort();
  return {actorId:who,dataStatus:'PARTIAL',asOf:metaTimes.length?metaTimes[metaTimes.length-1]:null,

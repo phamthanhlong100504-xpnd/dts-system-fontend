@@ -8,10 +8,7 @@ export const APP_NAVIGATION: AppNavigationItem[] = [
   {
     label: "Ôn luyện",
     href: "/practice",
-    match: (pathname) =>
-      pathname.startsWith("/practice") &&
-      !pathname.startsWith("/practice/history") &&
-      !pathname.startsWith("/practice/leaderboard"),
+    match: (pathname) => pathname.startsWith("/practice"),
   },
   {
     label: "AI Đề xuất",
@@ -22,16 +19,6 @@ export const APP_NAVIGATION: AppNavigationItem[] = [
     label: "Trợ lý AI",
     href: "/ai-assistant",
     match: (pathname) => pathname.startsWith("/ai-assistant"),
-  },
-  {
-    label: "Lịch sử thi",
-    href: "/practice/history",
-    match: (pathname) => pathname.startsWith("/practice/history"),
-  },
-  {
-    label: "Xếp hạng",
-    href: "/practice/leaderboard",
-    match: (pathname) => pathname.startsWith("/practice/leaderboard"),
   },
   {
     label: "Tiến độ",
