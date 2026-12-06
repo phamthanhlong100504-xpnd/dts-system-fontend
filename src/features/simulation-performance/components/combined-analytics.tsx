@@ -6,7 +6,6 @@ import {
   BadgeCheck,
   ChartNoAxesColumnIncreasing,
   ClipboardList,
-  Trophy,
 } from "lucide-react";
 import type {
   CombinedAnalytics,
@@ -91,12 +90,6 @@ export function CombinedAnalyticsContent({
               value={data.summary.passRate}
               suffix="%"
               icon={<BadgeCheck aria-hidden="true" />}
-            />
-            <MetricCard
-              label="EXP tích lũy trong kỳ"
-              value={data.summary.totalExp}
-              suffix="EXP"
-              icon={<Trophy aria-hidden="true" />}
             />
             <MetricCard
               label="Bài đã làm"

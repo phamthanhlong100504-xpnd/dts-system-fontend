@@ -125,7 +125,7 @@ export function ReportWorkspace({ sourceOverride }: { sourceOverride?: Operation
   };
 
   return <div className={styles.page} data-testid="admin-reports-page">
-    <AdminPageHeader title="Báo cáo & Thống kê" description="Theo dõi kết quả thi, tiến độ học tập và xếp hạng học viên." actions={
+    <AdminPageHeader title="Báo cáo & Thống kê" description="Theo dõi kết quả thi và tiến độ học tập của học viên." actions={
       source?.exportReport && options.data?.canExport && query.data?.dataStatus === "READY" ?
         <Button disabled={exporting || query.isFetching || !query.data} onClick={() => void exportFile()}><Download className="size-4" />Xuất báo cáo</Button> : undefined
     } />
@@ -164,9 +164,8 @@ export function ReportWorkspace({ sourceOverride }: { sourceOverride?: Operation
       <div className={styles.tabBar}><TabsList className={styles.tabList}>
         <TabsTrigger disabled={exporting} value="results">Kết quả thi</TabsTrigger>
         <TabsTrigger disabled={exporting} value="progress">Tiến độ học tập</TabsTrigger>
-        <TabsTrigger disabled={exporting} value="exp">Điểm kinh nghiệm & Xếp hạng</TabsTrigger>
       </TabsList></div>
-      {(["results", "progress", "exp"] as const).map(key => <TabsContent key={key} value={key} className="pt-4">
+      {(["results", "progress"] as const).map(key => <TabsContent key={key} value={key} className="pt-4">
         {query.isError ? <AdminPageState state="error" error={query.error} onRetry={() => void query.refetch()} /> :
           ready && query.isFetching ? <AdminPageState state="loading" /> :
           ready && query.data ? <ReportPanel report={query.data} tab={key} /> :
