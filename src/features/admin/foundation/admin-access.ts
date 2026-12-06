@@ -78,7 +78,13 @@ export function canAdmin(access: AdminAccess | null, resource: string, action: s
 
 export function canReadAdminPage(access: AdminAccess | null, id: string): boolean {
   if (!canEnterCurrentAdmin(access)) return false;
-  if(access?.capabilities)return validCapabilityGrant(access.capabilities,access.actorId)&&access.capabilities.pages[id]===true;
+  if (access?.capabilities) {
+    if (!validCapabilityGrant(access.capabilities, access.actorId)) return false;
+    if (id === "ai-usage" && access.capabilities.pages[id] === undefined) {
+      return access.roles.includes("ROLE_ADMIN");
+    }
+    return access.capabilities.pages[id] === true;
+  }
   switch (id) {
     case "dashboard":
     case "reports": return true;
