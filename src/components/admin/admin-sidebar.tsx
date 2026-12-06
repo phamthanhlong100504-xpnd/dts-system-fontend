@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
-import { BookOpen, ChevronDown, ClipboardCheck, FileText, FolderTree, HelpCircle, Images, Lightbulb, KeyRound, Layers, LayoutDashboard, LogOut, Scale, Send, Signpost, Settings, ShieldCheck, Users, Video, Workflow, Activity, History, BarChart3, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, ChevronDown, ClipboardCheck, FileText, FolderTree, HelpCircle, Images, Lightbulb, KeyRound, Layers, LayoutDashboard, LogOut, Scale, Send, Signpost, Settings, ShieldCheck, Users, Video, Workflow, Activity, History, BarChart3, type LucideIcon } from "lucide-react";
 import { AdminAccount } from "./admin-account";
 import { useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { findAdminPage, visibleAdminNavigation } from "@/features/admin/foundation/admin-navigation";
@@ -10,7 +10,7 @@ const icons: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard, questions: HelpCircle, chapters: FolderTree, programs: BookOpen,
   structures: Layers, criteria: Scale, rules: FileText, exams: ShieldCheck, guide: BookOpen,
   sessions: ClipboardCheck, video: Video, reports: BarChart3, monitoring: Activity, audit: History,
-  users: Users, roles: KeyRound, settings: Settings, media: Images, releases: Send, signs: Signpost, tips: Lightbulb,
+  users: Users, roles: KeyRound, settings: Settings, media: Images, releases: Send, signs: Signpost, tips: Lightbulb, bot: Bot,
 };
 const groupIcons: Record<string, LucideIcon> = {
   overview: LayoutDashboard, theory: BookOpen, official: ClipboardCheck,
