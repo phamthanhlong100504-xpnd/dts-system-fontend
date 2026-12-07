@@ -17,7 +17,6 @@ import { useLicenseStore } from "@/stores/license-store";
 import { SKILL_METADATA_MAP, type LearnerSkillProfile } from "../types";
 import {
   AlertTriangle,
-  Award,
   BookOpen,
   Bot,
   CheckCircle2,
@@ -27,7 +26,7 @@ import {
   HelpCircle,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
+  Target,
   TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,7 +56,7 @@ export function AdaptiveDashboard() {
       )
     : 50;
 
-  // Kỹ năng đang xem chi tiết bên cạnh biểu đồ (mặc định chọn kỹ năng đã có dữ liệu hoặc kỹ năng đầu tiên)
+  // Chủ đề đang xem chi tiết bên cạnh biểu đồ
   const inspectedSkill =
     selectedSkill ||
     skills.find((s) => s.proficiencyStatus === "NEEDS_PRACTICE") ||
@@ -66,36 +65,34 @@ export function AdaptiveDashboard() {
     null;
   const inspectedMeta = inspectedSkill ? SKILL_METADATA_MAP[inspectedSkill.skillCode] : undefined;
   const inspectedScore = inspectedSkill ? Math.round((inspectedSkill.masteryScore ?? 0.5) * 100) : 0;
-  const inspectedConfidence = inspectedSkill ? Math.round((inspectedSkill.confidenceScore ?? 0) * 100) : 0;
+  const inspectedAccuracy =
+    inspectedSkill && inspectedSkill.totalAttemptsCount > 0
+      ? Math.round((inspectedSkill.correctAttemptsCount / inspectedSkill.totalAttemptsCount) * 100)
+      : null;
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* 1. Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-r from-blue-700 via-indigo-700 to-purple-800 p-7 sm:p-9 text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="relative z-10 max-w-3xl space-y-3">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-sm font-semibold text-blue-100 border border-white/20">
-            <Sparkles className="size-4 text-yellow-300" />
-            Trợ lý Trí tuệ Nhân tạo DTS AI Tutor
-          </div>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
-            Hồ sơ Năng lực & Đề xuất Ôn tập Thích ứng (GPLX {selectedLicense})
+    <div className="font-dts w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 text-[#0b1427]">
+      {/* 1. Tiêu đề trang đồng bộ phong cách web hiện tại */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div>
+          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.025em] text-[#0b1427]">
+            Đề xuất ôn tập cá nhân hóa
           </h1>
-          <p className="text-blue-100 text-base sm:text-lg leading-relaxed">
-            Hệ thống phân tích lịch sử trả lời theo thuật toán <strong>Bayesian Knowledge Tracing</strong> và{" "}
-            <strong>Đường cong lãng quên Spaced Repetition</strong> để cá nhân hóa 100% lộ trình luyện thi của bạn.
+          <p className="mt-1.5 text-[15.5px] sm:text-[16.5px] font-medium text-[#344054]">
+            Tổng hợp mức độ nắm vững kiến thức và gợi ý nội dung cần ưu tiên cho hạng{" "}
+            <strong className="font-bold text-[#0b1427]">{selectedLicense}</strong>.
           </p>
         </div>
 
-        {/* Nút hành động */}
-        <div className="flex flex-wrap items-center gap-3 mt-2 lg:mt-0 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link href="/ai-assistant">
             <Button
               variant="outline"
               size="default"
-              className="bg-white/15 hover:bg-white/25 text-white border-white/25 text-sm sm:text-base font-semibold h-11 px-5 backdrop-blur-md"
+              className="bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#0758d9] border-[#d8e0f1] text-sm sm:text-base font-semibold h-11 px-5 rounded-xl cursor-pointer"
             >
-              <Bot className="size-4 mr-2 text-blue-200" />
-              Hỏi Giảng viên AI
+              <Bot className="size-4.5 mr-2" />
+              Hỏi trợ lý học tập
             </Button>
           </Link>
 
@@ -109,85 +106,87 @@ export function AdaptiveDashboard() {
               recommendationsQuery.refetch();
             }}
             disabled={profileQuery.isFetching}
-            className="bg-white/15 hover:bg-white/25 text-white border-white/25 text-sm sm:text-base font-semibold h-11 px-5 backdrop-blur-md"
+            className="bg-white hover:bg-[#f8faff] text-[#0758d9] border-[#d8e0f1] text-sm sm:text-base font-semibold h-11 px-5 rounded-xl cursor-pointer"
           >
             <RefreshCw className={`size-4 mr-2 ${profileQuery.isFetching ? "animate-spin" : ""}`} />
-            Làm mới
+            Cập nhật
           </Button>
         </div>
       </div>
 
-      {/* 2. Spaced Repetition Due Banner */}
+      {/* 2. Nhắc nhở ôn tập nếu có chủ đề đến hạn */}
       <DueReviewsBanner dueSkills={dueReviews} dueCount={dueCount} />
 
-      {/* 3. Thẻ thống kê nhanh */}
+      {/* 3. Thẻ thống kê tổng quan — nền trắng, điểm nhấn xanh dương đồng nhất */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#dce2ee] p-6 shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm sm:text-base font-semibold text-slate-600">Độ thành thạo trung bình</span>
-            <div className="size-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Gauge className="size-6" />
+            <span className="text-sm sm:text-base font-semibold text-[#344054]">Mức nắm vững trung bình</span>
+            <div className="size-11 rounded-xl bg-[#eef2ff] text-[#0758d9] flex items-center justify-center shrink-0">
+              <Gauge className="size-5.5" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl lg:text-[42px] leading-none font-black text-slate-900">{avgMastery}%</span>
-            <span className="text-sm sm:text-base font-medium text-slate-400">/ 100%</span>
+            <span className="text-3xl sm:text-4xl leading-none font-extrabold text-[#0758d9]">{avgMastery}%</span>
+            <span className="text-sm sm:text-base font-medium text-[#667085]">/ 100%</span>
           </div>
-          <div className="mt-2.5 text-sm font-medium text-slate-500">Tổng hợp từ {skills.length || 21} kỹ năng chuẩn</div>
+          <div className="mt-2.5 text-sm font-medium text-[#475467]">
+            Tính trên {skills.length || 21} chủ đề ôn tập
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#dce2ee] p-6 shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm sm:text-base font-semibold text-slate-600">Kỹ năng đã vững vàng</span>
-            <div className="size-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="size-6" />
+            <span className="text-sm sm:text-base font-semibold text-[#344054]">Chủ đề đã vững</span>
+            <div className="size-11 rounded-xl bg-[#eef2ff] text-[#0758d9] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="size-5.5" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl lg:text-[42px] leading-none font-black text-emerald-600">{masteredCount}</span>
-            <span className="text-sm sm:text-base font-medium text-slate-400">/ {skills.length || 21}</span>
+            <span className="text-3xl sm:text-4xl leading-none font-extrabold text-[#0b1427]">{masteredCount}</span>
+            <span className="text-sm sm:text-base font-medium text-[#667085]">/ {skills.length || 21}</span>
           </div>
-          <div className="mt-2.5 text-sm font-medium text-emerald-600">Đạt ngưỡng Mastered (&ge; 85%)</div>
+          <div className="mt-2.5 text-sm font-medium text-[#475467]">Đạt mức nắm vững từ 85% trở lên</div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#dce2ee] p-6 shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm sm:text-base font-semibold text-slate-600">Kỹ năng cần bổ túc</span>
-            <div className="size-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-              <ShieldAlert className="size-6" />
+            <span className="text-sm sm:text-base font-semibold text-[#344054]">Chủ đề cần ôn thêm</span>
+            <div className="size-11 rounded-xl bg-[#eef2ff] text-[#0758d9] flex items-center justify-center shrink-0">
+              <ShieldAlert className="size-5.5" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl lg:text-[42px] leading-none font-black text-rose-600">{needsPracticeCount}</span>
-            <span className="text-sm sm:text-base font-medium text-slate-400">kỹ năng</span>
+            <span className="text-3xl sm:text-4xl leading-none font-extrabold text-[#0b1427]">{needsPracticeCount}</span>
+            <span className="text-sm sm:text-base font-medium text-[#667085]">chủ đề</span>
           </div>
-          <div className="mt-2.5 text-sm font-medium text-rose-600">Cần ưu tiên ôn lại câu sai</div>
+          <div className="mt-2.5 text-sm font-medium text-[#475467]">Nên ưu tiên xem lại câu hay sai</div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#dce2ee] p-6 shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm sm:text-base font-semibold text-slate-600">Tình huống mô phỏng yếu</span>
-            <div className="size-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-              <GraduationCap className="size-6" />
+            <span className="text-sm sm:text-base font-semibold text-[#344054]">Tình huống cần luyện</span>
+            <div className="size-11 rounded-xl bg-[#eef2ff] text-[#0758d9] flex items-center justify-center shrink-0">
+              <GraduationCap className="size-5.5" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl lg:text-[42px] leading-none font-black text-purple-600">{weakestScenarios.length}</span>
-            <span className="text-sm sm:text-base font-medium text-slate-400">tình huống</span>
+            <span className="text-3xl sm:text-4xl leading-none font-extrabold text-[#0b1427]">{weakestScenarios.length}</span>
+            <span className="text-sm sm:text-base font-medium text-[#667085]">tình huống</span>
           </div>
-          <div className="mt-2.5 text-sm font-medium text-purple-600">Thường xuyên bị điểm 0-1</div>
+          <div className="mt-2.5 text-sm font-medium text-[#475467]">Các tình huống mô phỏng điểm còn thấp</div>
         </div>
       </div>
 
-      {/* 4. Biểu đồ Năng lực Toàn diện + Chi tiết Kỹ năng đang chọn (Full width để trình chiếu rõ nét) */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100 mb-4">
+      {/* 4. Biểu đồ năng lực & chi tiết chủ đề đang chọn */}
+      <section className="bg-white rounded-2xl border border-[#dce2ee] p-6 sm:p-8 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#eaecf0] mb-4">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-              Biểu đồ Năng lực Toàn diện ({skills.length || 21} Kỹ năng)
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0b1427]">
+              Biểu đồ năng lực học tập ({skills.length || 21} chủ đề)
             </h2>
-            <p className="text-sm sm:text-base text-slate-500 mt-1">
-              Bấm vào từng điểm trên biểu đồ để phóng to thông số phân tích năng lực Bayesian
+            <p className="text-sm sm:text-base text-[#475467] mt-1">
+              Chọn từng điểm trên biểu đồ để xem chi tiết mức độ nắm vững của từng phần kiến thức.
             </p>
           </div>
         </div>
@@ -203,89 +202,93 @@ export function AdaptiveDashboard() {
 
           <div className="xl:col-span-4">
             {inspectedSkill ? (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-6 space-y-5">
+              <div className="rounded-2xl border border-[#d8e0f1] bg-[#f8faff] p-6 space-y-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                      Kỹ năng đang chọn
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#0758d9]">
+                      Chủ đề đang xem
                     </span>
-                    <h3 className="text-xl font-bold text-slate-900 mt-1">
+                    <h3 className="text-xl font-bold text-[#0b1427] mt-1">
                       {inspectedMeta?.name || inspectedSkill.skillCode}
                     </h3>
                   </div>
 
                   {inspectedSkill.proficiencyStatus === "MASTERED" ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-emerald-100 text-emerald-800 shrink-0">
-                      <CheckCircle2 className="size-4" /> Thành thạo
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-[#eef2ff] text-[#0758d9] border border-[#c7d7fe] shrink-0">
+                      <CheckCircle2 className="size-4" /> Đã vững
                     </span>
                   ) : inspectedSkill.proficiencyStatus === "NEEDS_PRACTICE" ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-rose-100 text-rose-800 shrink-0">
-                      <AlertTriangle className="size-4" /> Cần ôn luyện
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                      <AlertTriangle className="size-4" /> Cần ôn thêm
                     </span>
                   ) : inspectedSkill.proficiencyStatus === "DEVELOPING" ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-amber-100 text-amber-800 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-[#f0f7ff] text-[#1d4ed8] border border-[#dbeafe] shrink-0">
                       <TrendingUp className="size-4" /> Đang tiến bộ
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-slate-200 text-slate-700 shrink-0">
-                      <HelpCircle className="size-4" /> Chưa đủ dữ liệu
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium bg-white text-[#475467] border border-[#dce2ee] shrink-0">
+                      <HelpCircle className="size-4" /> Chưa luyện
                     </span>
                   )}
                 </div>
 
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                  {inspectedMeta?.description || inspectedSkill.explanationReason || "Đánh giá năng lực theo lịch sử làm bài."}
+                <p className="text-sm sm:text-base text-[#344054] leading-relaxed">
+                  {inspectedMeta?.description || inspectedSkill.explanationReason || "Tổng hợp dựa trên kết quả các bài bạn đã làm."}
                 </p>
 
-                <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <div className="bg-white rounded-xl border border-[#dce2ee] p-4 space-y-3">
                   <div className="flex items-baseline justify-between">
-                    <span className="text-sm font-semibold text-slate-600">Độ thành thạo (Mastery)</span>
-                    <span className="text-3xl font-black text-blue-600">{inspectedScore}%</span>
+                    <span className="text-sm font-semibold text-[#344054]">Mức độ nắm vững</span>
+                    <span className="text-3xl font-extrabold text-[#0758d9]">{inspectedScore}%</span>
                   </div>
-                  <div className="w-full bg-slate-100 rounded-full h-3.5 overflow-hidden">
+                  <div className="w-full bg-[#eaecf0] rounded-full h-3 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-blue-600 transition-all duration-300"
+                      className="h-full rounded-full bg-[#0758d9] transition-all duration-300"
                       style={{ width: `${inspectedScore}%` }}
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="bg-white rounded-xl border border-slate-200 p-3.5 text-center">
-                    <div className="flex items-center justify-center text-slate-400 mb-1">
+                  <div className="bg-white rounded-xl border border-[#dce2ee] p-3.5 text-center">
+                    <div className="flex items-center justify-center text-[#0758d9] mb-1">
                       <BookOpen className="size-4" />
                     </div>
-                    <div className="text-xl font-bold text-slate-900">
+                    <div className="text-lg sm:text-xl font-bold text-[#0b1427]">
                       {inspectedSkill.correctAttemptsCount}/{inspectedSkill.totalAttemptsCount}
                     </div>
-                    <div className="text-xs font-medium text-slate-500 mt-0.5">Đúng / Tổng</div>
+                    <div className="text-xs font-medium text-[#475467] mt-0.5">Câu đúng</div>
                   </div>
-                  <div className="bg-white rounded-xl border border-slate-200 p-3.5 text-center">
-                    <div className="flex items-center justify-center text-slate-400 mb-1">
-                      <Award className="size-4" />
+                  <div className="bg-white rounded-xl border border-[#dce2ee] p-3.5 text-center">
+                    <div className="flex items-center justify-center text-[#0758d9] mb-1">
+                      <Target className="size-4" />
                     </div>
-                    <div className="text-xl font-bold text-slate-900">{inspectedConfidence}%</div>
-                    <div className="text-xs font-medium text-slate-500 mt-0.5">Độ tin cậy</div>
+                    <div className="text-lg sm:text-xl font-bold text-[#0b1427]">
+                      {inspectedAccuracy !== null ? `${inspectedAccuracy}%` : "—"}
+                    </div>
+                    <div className="text-xs font-medium text-[#475467] mt-0.5">Tỷ lệ đúng</div>
                   </div>
-                  <div className="bg-white rounded-xl border border-slate-200 p-3.5 text-center">
-                    <div className="flex items-center justify-center text-slate-400 mb-1">
+                  <div className="bg-white rounded-xl border border-[#dce2ee] p-3.5 text-center">
+                    <div className="flex items-center justify-center text-[#0758d9] mb-1">
                       <Clock className="size-4" />
                     </div>
-                    <div className="text-xl font-bold text-slate-900">{inspectedSkill.reviewIntervalDays}d</div>
-                    <div className="text-xs font-medium text-slate-500 mt-0.5">Chu kỳ ôn</div>
+                    <div className="text-lg sm:text-xl font-bold text-[#0b1427]">
+                      {inspectedSkill.totalAttemptsCount > 0 ? `${inspectedSkill.reviewIntervalDays} ngày` : "—"}
+                    </div>
+                    <div className="text-xs font-medium text-[#475467] mt-0.5">Ôn lại sau</div>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-base text-slate-500">
-                Chưa có dữ liệu kỹ năng để hiển thị.
+              <div className="rounded-2xl border border-dashed border-[#dce2ee] p-8 text-center text-base text-[#667085]">
+                Chưa có dữ liệu ôn tập để hiển thị.
               </div>
             )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 5. Hai cột bằng nhau rộng rãi: Top Tình huống Mô phỏng & Gợi ý Câu hỏi Bayes */}
+      {/* 5. Hai cột gợi ý luyện tập */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
         <WeakestSimulationPlaylist
           items={weakestScenarios}
@@ -299,14 +302,14 @@ export function AdaptiveDashboard() {
         />
       </div>
 
-      {/* 6. Danh sách Chi tiết tất cả Kỹ năng */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs">
-        <div className="pb-5 border-b border-slate-100 mb-6">
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Chi tiết Mức độ Thành thạo từng Kỹ năng ({skills.length || 21})
+      {/* 6. Danh sách chi tiết từng chủ đề ôn tập */}
+      <section className="bg-white rounded-2xl border border-[#dce2ee] p-6 sm:p-8 shadow-sm">
+        <div className="pb-5 border-b border-[#eaecf0] mb-6">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0b1427]">
+            Chi tiết từng chủ đề ôn tập ({skills.length || 21})
           </h2>
-          <p className="text-sm sm:text-base text-slate-500 mt-1">
-            Lọc theo trạng thái thành thạo hoặc chọn một kỹ năng để làm nổi bật trên biểu đồ Radar
+          <p className="text-sm sm:text-base text-[#475467] mt-1">
+            Lọc theo mức độ nắm vững hoặc chọn một chủ đề để xem nổi bật trên biểu đồ phía trên.
           </p>
         </div>
 
@@ -315,7 +318,7 @@ export function AdaptiveDashboard() {
           onSelectSkill={(s) => setSelectedSkill(s)}
           selectedSkillCode={inspectedSkill?.skillCode}
         />
-      </div>
+      </section>
     </div>
   );
 }
