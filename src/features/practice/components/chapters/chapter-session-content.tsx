@@ -7,8 +7,10 @@ import {
   Check,
   CheckCircle2,
   Info,
+  Sparkles,
   XCircle,
 } from "lucide-react";
+import { useRAGStore } from "@/features/rag-chat/rag-store";
 import { MediaImage } from "@/components/ui/media-image";
 import { ChapterQuestionNavigator } from "@/features/practice/components/chapters/chapter-question-navigator";
 import { ChapterSelectorDrawer } from "@/features/practice/components/chapters/chapter-selector-drawer";
@@ -506,6 +508,9 @@ export function ChapterSessionContent({
               <FeedbackPanel
                 isCorrect={isCorrect}
                 explanation={currentQuestion.explanation}
+                questionId={currentQuestion.id}
+                questionText={currentQuestion.questionText}
+                selectedAnswer={selectedAnswer}
               />
             )}
           </div>
@@ -727,30 +732,54 @@ function AnswerOption({
 function FeedbackPanel({
   isCorrect,
   explanation,
+  questionId,
+  questionText,
+  selectedAnswer,
 }: {
   isCorrect: boolean;
   explanation?: string | null;
+  questionId?: number;
+  questionText?: string;
+  selectedAnswer?: string;
 }) {
   const hasExplanation = Boolean(
     explanation?.trim()
   );
   return (
     <div className="mt-5 rounded-[12px] border border-[#dfe4ff] bg-[#f4f5ff] px-5 py-5">
-      <span
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13.5px] font-semibold",
-          isCorrect
-            ? "bg-[#d1fadf] text-[#027a48]"
-            : "bg-[#fee4e2] text-[#b42318]"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13.5px] font-semibold",
+            isCorrect
+              ? "bg-[#d1fadf] text-[#027a48]"
+              : "bg-[#fee4e2] text-[#b42318]"
+          )}
+        >
+          {isCorrect ? (
+            <CheckCircle2 className="size-3.5" />
+          ) : (
+            <XCircle className="size-3.5" />
+          )}
+          {isCorrect ? "Chính xác" : "Chưa chính xác"}
+        </span>
+
+        {questionId && (
+          <button
+            type="button"
+            onClick={() => {
+              useRAGStore.getState().openWithQuestion(questionId, questionText, {
+                selectedAnswer,
+                isCorrect,
+              });
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-linear-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 shadow-xs transition-all cursor-pointer"
+          >
+            <Sparkles className="size-3.5 text-yellow-300" />
+            <span>Hỏi Giảng viên AI về câu này</span>
+          </button>
         )}
-      >
-        {isCorrect ? (
-          <CheckCircle2 className="size-3.5" />
-        ) : (
-          <XCircle className="size-3.5" />
-        )}
-        {isCorrect ? "Chính xác" : "Chưa chính xác"}
-      </span>
+      </div>
       {hasExplanation && (
         <div className="mt-4">
           <h3 className="flex items-center gap-2 text-[14.5px] font-bold text-[#101828]">
