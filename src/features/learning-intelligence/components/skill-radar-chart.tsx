@@ -18,9 +18,11 @@ export function SkillRadarChart({
 }: SkillRadarChartProps) {
   const [hoveredSkill, setHoveredSkill] = useState<LearnerSkillProfile | null>(null);
 
-  const size = 600;
-  const center = size / 2;
-  const radius = 175;
+  const width = 960;
+  const height = 660;
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const radius = 215;
   const levels = [0.25, 0.5, 0.75, 1.0];
 
   const total = skills.length || 1;
@@ -31,17 +33,17 @@ export function SkillRadarChart({
       const angle = (2 * Math.PI * index) / total - Math.PI / 2;
       const mastery = Math.max(0.05, Math.min(1.0, skill.masteryScore ?? 0.5));
       const r = radius * mastery;
-      const x = center + r * Math.cos(angle);
-      const y = center + r * Math.sin(angle);
+      const x = centerX + r * Math.cos(angle);
+      const y = centerY + r * Math.sin(angle);
 
       // Toạ độ ngoài cùng (cho nhãn) - khoảng cách thoáng để không bị đè
-      const labelR = radius + 38;
-      const labelX = center + labelR * Math.cos(angle);
-      const labelY = center + labelR * Math.sin(angle);
+      const labelR = radius + 34;
+      const labelX = centerX + labelR * Math.cos(angle);
+      const labelY = centerY + labelR * Math.sin(angle);
 
       // Toạ độ trục đường kẻ
-      const axisX = center + radius * Math.cos(angle);
-      const axisY = center + radius * Math.sin(angle);
+      const axisX = centerX + radius * Math.cos(angle);
+      const axisY = centerY + radius * Math.sin(angle);
 
       return {
         skill,
@@ -54,7 +56,7 @@ export function SkillRadarChart({
         angle,
       };
     });
-  }, [skills, total, center, radius]);
+  }, [skills, total, centerX, centerY, radius]);
 
   const polygonPath = useMemo(() => {
     if (points.length === 0) return "";
@@ -62,15 +64,15 @@ export function SkillRadarChart({
   }, [points]);
 
   return (
-    <div className="relative flex flex-col items-center justify-center p-4">
+    <div className="relative flex flex-col items-center justify-center py-2">
       <svg
-        viewBox={`0 0 ${size} ${size}`}
-        className="w-full max-w-[500px] h-auto overflow-visible select-none"
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full max-w-[960px] h-auto overflow-visible select-none"
       >
         <defs>
           <linearGradient id="radarFill" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#4f46e5" stopOpacity="0.25" />
+            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.48" />
+            <stop offset="100%" stopColor="#4f46e5" stopOpacity="0.22" />
           </linearGradient>
           <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3" result="blur" />
@@ -83,8 +85,8 @@ export function SkillRadarChart({
           const levelR = radius * level;
           const levelPoints = skills.map((_, index) => {
             const angle = (2 * Math.PI * index) / total - Math.PI / 2;
-            const x = center + levelR * Math.cos(angle);
-            const y = center + levelR * Math.sin(angle);
+            const x = centerX + levelR * Math.cos(angle);
+            const y = centerY + levelR * Math.sin(angle);
             return `${x.toFixed(1)},${y.toFixed(1)}`;
           }).join(" ");
 
@@ -93,14 +95,14 @@ export function SkillRadarChart({
               <polygon
                 points={levelPoints}
                 fill="none"
-                stroke="#e2e8f0"
-                strokeWidth={level === 1.0 ? "1.5" : "1"}
-                strokeDasharray={level < 1.0 ? "3 3" : undefined}
+                stroke={level === 1.0 ? "#cbd5e1" : "#e2e8f0"}
+                strokeWidth={level === 1.0 ? "2" : "1.25"}
+                strokeDasharray={level < 1.0 ? "4 4" : undefined}
               />
               <text
-                x={center + 6}
-                y={center - levelR + 10}
-                className="text-[10px] fill-slate-400 font-medium select-none"
+                x={centerX + 8}
+                y={centerY - levelR + 14}
+                className="text-[13px] fill-slate-500 font-semibold select-none"
               >
                 {Math.round(level * 100)}%
               </text>
@@ -112,12 +114,12 @@ export function SkillRadarChart({
         {points.map((p, index) => (
           <line
             key={index}
-            x1={center}
-            y1={center}
+            x1={centerX}
+            y1={centerY}
             x2={p.axisX}
             y2={p.axisY}
             stroke="#e2e8f0"
-            strokeWidth="1"
+            strokeWidth="1.25"
           />
         ))}
 
@@ -127,7 +129,7 @@ export function SkillRadarChart({
             d={polygonPath}
             fill="url(#radarFill)"
             stroke="#2563eb"
-            strokeWidth="2.5"
+            strokeWidth="3"
             strokeLinejoin="round"
             className="transition-all duration-300"
           />
@@ -159,7 +161,7 @@ export function SkillRadarChart({
                 <circle
                   cx={p.x}
                   cy={p.y}
-                  r="9"
+                  r="14"
                   fill={pointColor}
                   fillOpacity="0.25"
                   className="animate-pulse"
@@ -170,10 +172,10 @@ export function SkillRadarChart({
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={isSelected || isHovered ? "5.5" : "4"}
+                r={isSelected || isHovered ? "8" : "5.5"}
                 fill={pointColor}
                 stroke="#ffffff"
-                strokeWidth="2"
+                strokeWidth="2.5"
                 className="transition-all duration-150"
               />
 
@@ -182,40 +184,56 @@ export function SkillRadarChart({
                 x={p.labelX}
                 y={p.labelY}
                 textAnchor={
-                  Math.abs(p.labelX - center) < 15
+                  Math.abs(p.labelX - centerX) < 18
                     ? "middle"
-                    : p.labelX > center
+                    : p.labelX > centerX
                     ? "start"
                     : "end"
                 }
                 dominantBaseline="central"
                 className={cn(
-                  "text-[11px] transition-colors select-none font-medium",
+                  "text-[14px] transition-colors select-none font-semibold",
                   isSelected
-                    ? "fill-blue-600 font-bold"
+                    ? "fill-blue-700 font-bold text-[15px]"
                     : isHovered
-                    ? "fill-slate-900 font-semibold"
+                    ? "fill-slate-950 font-bold text-[15px]"
                     : "fill-slate-700"
                 )}
               >
-                {shortName.length > 26 ? shortName.slice(0, 25) + "…" : shortName}
-                <tspan className="fill-slate-400 font-normal"> ({scorePercent}%)</tspan>
+                {shortName.length > 28 ? shortName.slice(0, 27) + "…" : shortName}
+                <tspan className="fill-slate-500 font-bold"> ({scorePercent}%)</tspan>
               </text>
             </g>
           );
         })}
       </svg>
 
+      {/* Chú thích màu sắc dễ nhìn khi trình chiếu */}
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-medium text-slate-600">
+        <span className="inline-flex items-center gap-2">
+          <span className="size-3 rounded-full bg-emerald-600" /> Thành thạo (≥85%)
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="size-3 rounded-full bg-orange-600" /> Đang tiến bộ
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="size-3 rounded-full bg-red-600" /> Cần ôn luyện
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="size-3 rounded-full bg-blue-600" /> Chưa đủ dữ liệu
+        </span>
+      </div>
+
       {/* Tooltip hiển thị chi tiết khi hover */}
       {hoveredSkill && (
-        <div className="mt-3 px-3.5 py-2 rounded-lg bg-slate-900/90 text-white text-xs shadow-lg backdrop-blur-sm flex items-center gap-3">
-          <span className="font-semibold text-blue-300">
+        <div className="mt-3 px-5 py-2.5 rounded-xl bg-slate-900/95 text-white text-sm sm:text-base shadow-lg backdrop-blur-sm flex flex-wrap items-center justify-center gap-4">
+          <span className="font-bold text-blue-300">
             {SKILL_METADATA_MAP[hoveredSkill.skillCode]?.name || hoveredSkill.skillCode}
           </span>
-          <span className="h-3 w-px bg-slate-700" />
-          <span>Điểm: <strong>{Math.round(hoveredSkill.masteryScore * 100)}%</strong></span>
-          <span className="h-3 w-px bg-slate-700" />
-          <span>Đã làm: <strong>{hoveredSkill.totalAttemptsCount}</strong> lượt</span>
+          <span className="h-4 w-px bg-slate-700" />
+          <span>Điểm: <strong className="text-white">{Math.round(hoveredSkill.masteryScore * 100)}%</strong></span>
+          <span className="h-4 w-px bg-slate-700" />
+          <span>Đã làm: <strong className="text-white">{hoveredSkill.totalAttemptsCount}</strong> lượt</span>
         </div>
       )}
     </div>
