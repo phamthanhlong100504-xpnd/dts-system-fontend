@@ -66,10 +66,12 @@ export function RAGChatWidget() {
       const promptToSend = autoPrompt;
       const currentRefId = useRAGStore.getState().contextRefId;
       const currentType = useRAGStore.getState().contextType;
+      const currentSelectedAnswer = useRAGStore.getState().selectedAnswer;
       useRAGStore.setState({ autoPrompt: null });
       sendMessage(promptToSend, {
         contextType: currentType,
         contextRefId: currentRefId,
+        selectedAnswer: currentSelectedAnswer,
       });
     }
   }, [isOpen, autoPrompt, sendMessage]);
@@ -90,7 +92,8 @@ export function RAGChatWidget() {
     pathname?.startsWith("/forgot-password") ||
     pathname?.startsWith("/reset-password") ||
     pathname?.startsWith("/verify-email") ||
-    pathname?.startsWith("/ai-assistant")
+    pathname?.startsWith("/ai-assistant") ||
+    pathname?.startsWith("/practice/exam/")
   ) {
     return null;
   }
