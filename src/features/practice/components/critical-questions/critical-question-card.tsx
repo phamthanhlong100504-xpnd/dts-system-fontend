@@ -222,6 +222,7 @@ export function CriticalQuestionCard({
             explanation={answer.explanation}
             questionId={question.questionId}
             questionText={question.questionText}
+            selectedAnswer={selectedAnswer}
           />
         )}
       </div>
@@ -303,11 +304,13 @@ function CriticalFeedback({
   explanation,
   questionId,
   questionText,
+  selectedAnswer,
 }: {
   isCorrect: boolean;
   explanation?: string | null;
   questionId?: number;
   questionText?: string;
+  selectedAnswer?: string;
 }) {
   const hasExplanation = Boolean(
     explanation?.trim()
@@ -346,7 +349,10 @@ function CriticalFeedback({
           <button
             type="button"
             onClick={() => {
-              useRAGStore.getState().openWithQuestion(questionId, questionText);
+              useRAGStore.getState().openWithQuestion(questionId, questionText, {
+                selectedAnswer,
+                isCorrect,
+              });
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-linear-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 shadow-xs transition-all cursor-pointer"
           >

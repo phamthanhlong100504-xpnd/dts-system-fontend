@@ -164,7 +164,10 @@ export function ChapterQuestionCard({
                 onClick={() => {
                   useRAGStore
                     .getState()
-                    .openWithQuestion(question.id!, question.questionText);
+                    .openWithQuestion(question.id!, question.questionText, {
+                      selectedAnswer: selected ?? undefined,
+                      isCorrect,
+                    });
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-linear-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 shadow-xs transition-all cursor-pointer"
               >

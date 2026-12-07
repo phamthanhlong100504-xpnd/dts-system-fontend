@@ -7,6 +7,7 @@ export interface RAGChatRequest {
   message: string;
   contextType?: RAGContextType;
   contextRefId?: string;
+  selectedAnswer?: string;
   licenseClass?: string;
 }
 

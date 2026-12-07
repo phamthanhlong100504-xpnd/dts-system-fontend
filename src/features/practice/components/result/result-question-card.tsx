@@ -209,7 +209,10 @@ export function ResultQuestionCard({
               onClick={() => {
                 useRAGStore
                   .getState()
-                  .openWithQuestion(answer.questionId!, answer.questionText);
+                  .openWithQuestion(answer.questionId!, answer.questionText, {
+                    selectedAnswer: selectedAnswer || undefined,
+                    isCorrect,
+                  });
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-linear-to-r from-blue-600 to-indigo-600 text-white hover:opacity-90 shadow-xs transition-all cursor-pointer"
             >

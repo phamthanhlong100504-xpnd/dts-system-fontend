@@ -67,13 +67,15 @@ export function useRAGChat() {
   const sendMessage = useCallback(
     async (
       userText: string,
-      customContext?: { contextType?: RAGContextType; contextRefId?: string }
+      customContext?: { contextType?: RAGContextType; contextRefId?: string; selectedAnswer?: string }
     ) => {
       const text = userText.trim();
       if (!text || isLoading) return;
 
       const activeContextType = customContext?.contextType ?? contextType;
       const activeContextRefId = customContext?.contextRefId ?? contextRefId;
+      const activeSelectedAnswer =
+        customContext?.selectedAnswer ?? useRAGStore.getState().selectedAnswer;
 
       const userMsgId = "user-" + Date.now();
       const newMsg: ChatMessage = {
@@ -92,6 +94,10 @@ export function useRAGChat() {
           message: text,
           contextType: activeContextType,
           contextRefId: activeContextRefId ? activeContextRefId : undefined,
+          selectedAnswer:
+            activeContextType === "THEORY_QUESTION" && activeSelectedAnswer
+              ? activeSelectedAnswer
+              : undefined,
           licenseClass: selectedLicense,
         });
 
