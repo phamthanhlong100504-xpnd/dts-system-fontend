@@ -52,7 +52,7 @@ export function AppHeader() {
   return (
     <>
       <header className="font-dts sticky top-0 z-50 border-b border-[#e3e7ee] bg-white">
-        <div className="mx-auto flex h-[64px] w-full max-w-[1480px] items-center gap-6 pl-6 pr-1 lg:pl-8 lg:pr-1">
+        <div className="mx-auto flex h-[68px] w-full max-w-[1600px] items-center gap-6 px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
             className="flex shrink-0 items-center gap-3"
@@ -75,7 +75,7 @@ export function AppHeader() {
             </span>
           </Link>
 
-          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-4 lg:flex">
+          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-6 lg:flex lg:gap-10 xl:gap-14">
             {APP_NAVIGATION.map((item) => {
               const active = item.match(pathname);
 
@@ -84,7 +84,7 @@ export function AppHeader() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "rounded-[9px] px-3.5 py-2 text-[15.5px] font-semibold transition-colors",
+                    "whitespace-nowrap rounded-[10px] px-4 py-2 text-[16px] font-semibold transition-colors xl:px-5",
                     active
                       ? "bg-[#eef3ff] text-[#0758d9]"
                       : "text-[#344054] hover:bg-[#f5f7fa] hover:text-[#101828]"

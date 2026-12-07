@@ -182,7 +182,11 @@ export function SkillRadarChart({
               {/* Nhãn văn bản tên kỹ năng */}
               <text
                 x={p.labelX}
-                y={p.labelY}
+                y={
+                  Math.abs(p.labelX - centerX) < 18
+                    ? p.labelY + (p.labelY < centerY ? -14 : 14)
+                    : p.labelY
+                }
                 textAnchor={
                   Math.abs(p.labelX - centerX) < 18
                     ? "middle"
