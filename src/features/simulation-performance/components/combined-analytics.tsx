@@ -12,7 +12,7 @@ import type {
   CombinedAnalytics,
   PerformancePeriod,
 } from "../performance-contract";
-import { resultsControlRow, resultsSegmentButton, resultsSegmentGroup } from "@/features/result-analytics/components/results-controls";
+import { resultsContainer, resultsControlRow, resultsDescription, resultsHeading, resultsHeadingRow, resultsSegmentButton, resultsSegmentGroup } from "@/features/result-analytics/components/results-controls";
 import { resultReferencePath } from "../performance-contract";
 import {
   performanceSource,
@@ -47,13 +47,13 @@ export function CombinedAnalyticsContent({
     : null;
   const lowerBound = firstFailure < 0 && streak !== null && data?.summary.attempts !== streak;
   return (
-    <div className={styles.container}>
-      <div className={styles.headingRow}>
+    <div className={`${resultsContainer} pb-12 text-[#0b1427]`}>
+      <div className={resultsHeadingRow}>
         <div>
-          <h1 className={styles.heading}>Kết quả &amp; Thống kê</h1>
-          <p className={styles.description}>
+          <h1 className={resultsHeading}>Kết quả &amp; Thống kê</h1>
+          <p className={resultsDescription}>
             Phân tích kết quả lý thuyết và mô phỏng trong hạng{" "}
-            <strong>{scope.licenseClass}</strong>.
+            {scope.licenseClass}.
           </p>
         </div>
         <div className={resultsControlRow}>

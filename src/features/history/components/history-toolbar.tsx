@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { resultsControlRow } from "@/features/result-analytics/components/results-controls";
+import { resultsControlRow, resultsDescription, resultsHeading, resultsHeadingRow } from "@/features/result-analytics/components/results-controls";
 import { HistoryDateFilter } from "./history-date-filter";
 import { historyPeriodOptions, type HistoryDateRange } from "../history-date-range";
 import { ChevronDown, CircleDot, RefreshCcw } from "lucide-react";
@@ -25,10 +25,10 @@ interface HistoryToolbarProps {
 export function HistoryToolbar({ total, activityType, result, period,
   onActivityTypeChange, onResultChange, onPeriodChange, onRefresh, isRefreshing, headerActions, customRange, onCustomRange }: HistoryToolbarProps) {
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-5">
+    <div className={resultsHeadingRow}>
       <div>
-        <h1 className="text-[28px] font-bold tracking-tight text-[#0f172a]">Lịch sử thi</h1>
-        <p className="mt-2 text-[15.5px] text-[#1f2937]">{headerActions ? "Xem lại kết quả các bài thi lý thuyết đã hoàn thành." : "Xem lại kết quả các bài thi thử và kỳ thi chính thức đã hoàn thành."}</p>
+        <h1 className={resultsHeading}>Lịch sử thi</h1>
+        <p className={resultsDescription}>{headerActions ? "Xem lại kết quả các bài thi lý thuyết đã hoàn thành." : "Xem lại kết quả các bài thi thử và kỳ thi chính thức đã hoàn thành."}</p>
       </div>
       <div className={resultsControlRow}>
         {headerActions}

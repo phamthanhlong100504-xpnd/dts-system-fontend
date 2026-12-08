@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, RefreshCcw } from "lucide-react";
-import { ResultsHeaderFallback } from "./results-controls";
+import { resultsContainer, ResultsHeaderFallback } from "./results-controls";
 import { ResultAnalyticsSummary } from "./result-analytics-summary";
 import type { ResultAnalyticsPeriod, ResultAnalyticsRecentItem, ResultAnalyticsTrendPoint } from "../result-analytics-types";
 import { useResultAnalytics } from "../use-result-analytics";
@@ -56,7 +56,7 @@ export function ResultAnalyticsContent({
 
   if (isLoading) {
     return (
-      <div aria-label="Đang tải thống kê" className="font-dts mx-auto w-full max-w-[1320px] px-6 pt-8">
+      <div aria-label="Đang tải thống kê" className={resultsContainer}>
         <ResultsHeaderFallback>{headerActions}</ResultsHeaderFallback>
         <div className="h-24 animate-pulse rounded-2xl bg-white" />
         <div className="mt-[1cm] h-64 animate-pulse rounded-2xl bg-white" />
@@ -66,7 +66,7 @@ export function ResultAnalyticsContent({
 
   if (isError || !data) {
     return (
-      <div className="font-dts mx-auto w-full max-w-[1320px] px-6 pt-8">
+      <div className={resultsContainer}>
         <ResultsHeaderFallback>{headerActions}</ResultsHeaderFallback>
         <div className="rounded-2xl border border-red-200 bg-white p-12 text-center text-[15.5px] text-[#0b1427]">
           <AlertCircle className="mx-auto mb-4 text-red-500" />
@@ -84,7 +84,7 @@ export function ResultAnalyticsContent({
   const pending = data.dataStatus === "SOURCE_POLICY_PENDING";
 
   return (
-    <div className="font-dts mx-auto w-full max-w-[1320px] px-6 pb-10 pt-7 text-[#0b1427]">
+    <div className={`${resultsContainer} pb-12 text-[#0b1427]`}>
       <ResultAnalyticsSummary data={data} period={period} onPeriodChange={setPeriod} headerActions={headerActions} />
 
       <section className="mt-[1cm] rounded-2xl border border-[#dce2ee] bg-white p-5 shadow-sm">

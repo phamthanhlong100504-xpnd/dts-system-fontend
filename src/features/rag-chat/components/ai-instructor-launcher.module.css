@@ -1,0 +1,60 @@
+.launcher {
+  --launcher-right: 1.5cm;
+  --launcher-size: 76px;
+  position: fixed;
+  right: var(--launcher-right);
+  bottom: 2cm;
+  width: var(--launcher-size);
+  height: var(--launcher-size);
+}
+
+.robot {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  overflow: visible;
+}
+
+.status {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  width: 11px;
+  height: 11px;
+  background: #27c34b;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .launcher {
+  --launcher-right: 1.5cm;
+  --launcher-size: 76px;
+  position: fixed;
+  right: var(--launcher-right);
+  bottom: 2cm;
+  width: var(--launcher-size);
+  height: var(--launcher-size);
+}
+
+.robot {
+    transform-origin: center 84%;
+    animation: robot-bounce 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes robot-bounce {
+  0%, 19%, 40%, 100% {
+    transform: translateY(0) rotate(0);
+  }
+
+  10% {
+    transform: translateY(-5px) rotate(-5deg);
+  }
+
+  29% {
+    transform: translateY(-3px) rotate(4deg);
+  }
+}
