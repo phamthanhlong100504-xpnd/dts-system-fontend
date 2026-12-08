@@ -2,7 +2,7 @@
 import { BadgeCheck, ChartNoAxesColumnIncreasing, ClipboardList, Target } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ResultAnalyticsData, ResultAnalyticsPeriod } from "../result-analytics-types";
-import { resultsControlRow, resultsSegmentButton, resultsSegmentGroup } from "./results-controls";
+import { resultsControlRow, resultsDescription, resultsHeading, resultsHeadingRow, resultsSegmentButton, resultsSegmentGroup } from "./results-controls";
 
 const periods: { value: ResultAnalyticsPeriod; label: string }[] = [
   { value: "7D", label: "7 ngày" },
@@ -28,11 +28,11 @@ export function ResultAnalyticsSummary({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-5">
+      <div className={resultsHeadingRow}>
         <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.025em] text-[#0b1427]">Kết quả & Thống kê</h1>
-          <p className="mt-1 text-[15.5px] font-medium text-[#344054]">
-            Phân tích kết quả làm bài của bạn trong hạng <b>{data.licenseClass}</b>.
+          <h1 className={resultsHeading}>Kết quả & Thống kê</h1>
+          <p className={resultsDescription}>
+            Phân tích kết quả làm bài của bạn trong hạng {data.licenseClass}.
           </p>
         </div>
         <div className={resultsControlRow}>

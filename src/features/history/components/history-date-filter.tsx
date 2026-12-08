@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { historyLocalDay, historyPeriodOptions, type HistoryDateRange } from "../history-date-range";
 import type { HistoryPeriodFilter } from "../history-types";
 
+const dateOption = "rounded-md px-3 py-2 text-left text-sm hover:bg-[#eef2ff] aria-pressed:bg-[#eef2ff] aria-pressed:text-[#0758d9]";
 const weekdays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const formatDay = (day: string) => day.split("-").reverse().join("/");
 const formatKey = (year: number, month: number, day: number) =>
@@ -69,11 +70,11 @@ export function HistoryDateFilter({ period, selected, onPeriodChange, onRangeCha
                 {historyPeriodOptions.map(([key, title]) => (
                   <button key={key} type="button" aria-pressed={!selected && key === period}
                     onClick={() => { onPeriodChange(key); setOpen(false); }}
-                    className="rounded-md px-3 py-2 text-left text-sm hover:bg-[#eef2ff] aria-pressed:bg-[#eef2ff] aria-pressed:font-semibold aria-pressed:text-[#0758d9]">
+                    className={`${dateOption} aria-pressed:font-semibold`}>
                     {title}
                   </button>
                 ))}
-                <button type="button" onClick={openCalendar} className="rounded-md px-3 py-2 text-left text-sm font-semibold hover:bg-[#eef2ff]">
+                <button type="button" onClick={openCalendar} aria-pressed={selected !== null} className={dateOption}>
                   Chọn khoảng thời gian
                 </button>
               </div>

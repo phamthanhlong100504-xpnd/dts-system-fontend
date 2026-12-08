@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { HistoryDateFilter } from "@/features/history/components/history-date-filter";
 import { historyDateBounds, type HistoryDateRange } from "@/features/history/history-date-range";
-import { resultsControlRow } from "@/features/result-analytics/components/results-controls";
+import { resultsContainer, resultsControlRow, resultsDescription, resultsHeading, resultsHeadingRow } from "@/features/result-analytics/components/results-controls";
 import { ArrowRight, FileText } from "lucide-react";
 import { resultReferencePath } from "../performance-contract";
 import {
@@ -76,11 +76,11 @@ export function SimulationHistoryContent({
   const duration =
     data?.content.some((i) => i.durationSeconds !== null) ?? false;
   return (
-    <div className={styles.container}>
-      <div className={styles.headingRow}>
+    <div className={headerActions ? `${resultsContainer} pb-12 text-[#0b1427]` : styles.container}>
+      <div className={headerActions ? resultsHeadingRow : styles.headingRow}>
         <div>
-          <h1 className={styles.heading}>Lịch sử thi</h1>
-          <p className={styles.description}>
+          <h1 className={headerActions ? resultsHeading : styles.heading}>Lịch sử thi</h1>
+          <p className={headerActions ? resultsDescription : styles.description}>
             Xem lại kết quả các bài thi thử mô phỏng đã hoàn thành.
           </p>
         </div>

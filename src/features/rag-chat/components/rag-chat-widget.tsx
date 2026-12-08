@@ -122,7 +122,6 @@ export function RAGChatWidget() {
       {/* 1. Nút Floating Action Button mở Chat (Góc dưới phải - chỉ hiện ở trang học viên nếu chưa ẩn) */}
       {!isOpen && !headerChat && !isPillHidden && (
         <AiInstructorLauncher
-          avoidCriticalCard={pathname === "/practice"}
           onOpen={() => setIsOpen(true)}
           onHide={() => setPillHidden(true)}
         />

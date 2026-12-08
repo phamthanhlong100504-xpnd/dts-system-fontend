@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { HistoryTable } from "./history-table";
+import { resultsContainer } from "@/features/result-analytics/components/results-controls";
 import { HistoryToolbar } from "./history-toolbar";
 import type {
   HistoryListItem, HistoryPeriodFilter, HistoryResultFilter, HistoryTypeFilter,
@@ -84,7 +85,7 @@ export function HistoryContent({ licenseClass, onViewResult, resolvingId, header
   }
 
   return (
-    <div className="font-dts mx-auto w-full max-w-[1320px] px-6 pb-12 pt-8 text-[#0f172a]">
+    <div className={`${resultsContainer} pb-12 text-[#0f172a]`}>
       <HistoryToolbar
         headerActions={headerActions}
         customRange={custom}
