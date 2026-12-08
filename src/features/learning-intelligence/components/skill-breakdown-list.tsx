@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import type { LearnerSkillProfile, ProficiencyStatus } from "../types";
-import { SKILL_METADATA_MAP } from "../types";
+import {
+  isImprovingStatus,
+  isMasteredStatus,
+  isNeedsPracticeStatus,
+  SKILL_METADATA_MAP,
+  type LearnerSkillProfile,
+  type ProficiencyStatus,
+} from "../types";
 import { Badge } from "@/components/ui/badge";
 import {
   AlertTriangle,
@@ -29,44 +35,56 @@ export function SkillBreakdownList({
 
   const counts = {
     ALL: skills.length,
-    NEEDS_PRACTICE: skills.filter((s) => s.proficiencyStatus === "NEEDS_PRACTICE").length,
-    DEVELOPING: skills.filter((s) => s.proficiencyStatus === "DEVELOPING").length,
-    MASTERED: skills.filter((s) => s.proficiencyStatus === "MASTERED").length,
-    INSUFFICIENT_DATA: skills.filter((s) => s.proficiencyStatus === "INSUFFICIENT_DATA").length,
+    NEEDS_PRACTICE: skills.filter((s) => isNeedsPracticeStatus(s.proficiencyStatus)).length,
+    DEVELOPING: skills.filter((s) => isImprovingStatus(s.proficiencyStatus)).length,
+    MASTERED: skills.filter((s) => isMasteredStatus(s.proficiencyStatus)).length,
+    INSUFFICIENT_DATA: skills.filter(
+      (s) =>
+        !isNeedsPracticeStatus(s.proficiencyStatus) &&
+        !isImprovingStatus(s.proficiencyStatus) &&
+        !isMasteredStatus(s.proficiencyStatus)
+    ).length,
   };
 
   const filteredSkills = skills.filter((s) => {
     if (filter === "ALL") return true;
-    return s.proficiencyStatus === filter;
+    if (filter === "NEEDS_PRACTICE") return isNeedsPracticeStatus(s.proficiencyStatus);
+    if (filter === "DEVELOPING") return isImprovingStatus(s.proficiencyStatus);
+    if (filter === "MASTERED") return isMasteredStatus(s.proficiencyStatus);
+    return (
+      !isNeedsPracticeStatus(s.proficiencyStatus) &&
+      !isImprovingStatus(s.proficiencyStatus) &&
+      !isMasteredStatus(s.proficiencyStatus)
+    );
   });
 
   const getStatusBadge = (status: ProficiencyStatus) => {
-    switch (status) {
-      case "MASTERED":
-        return (
-          <Badge className="bg-[#eef2ff] text-[#0758d9] border-[#c7d7fe] hover:bg-[#e0eaff] flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-semibold">
-            <CheckCircle2 className="size-4" /> Đã vững
-          </Badge>
-        );
-      case "DEVELOPING":
-        return (
-          <Badge className="bg-[#f0f7ff] text-[#1d4ed8] border-[#dbeafe] hover:bg-[#e0efff] flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-semibold">
-            <TrendingUp className="size-4" /> Đang tiến bộ
-          </Badge>
-        );
-      case "NEEDS_PRACTICE":
-        return (
-          <Badge className="bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-semibold">
-            <AlertTriangle className="size-4" /> Cần ôn thêm
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="outline" className="text-[#475467] border-[#dce2ee] flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-medium bg-[#f8fafc]">
-            <HelpCircle className="size-4" /> Chưa luyện
-          </Badge>
-        );
+    if (isMasteredStatus(status)) {
+      return (
+        <Badge className="bg-[#eef2ff] text-[#0758d9] border-[#c7d7fe] hover:bg-[#e0eaff] flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-semibold">
+          <CheckCircle2 className="size-4" /> Đã vững
+        </Badge>
+      );
     }
+    if (isImprovingStatus(status)) {
+      return (
+        <Badge className="bg-[#f0f7ff] text-[#1d4ed8] border-[#dbeafe] hover:bg-[#e0efff] flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-semibold">
+          <TrendingUp className="size-4" /> Đang tiến bộ
+        </Badge>
+      );
+    }
+    if (isNeedsPracticeStatus(status)) {
+      return (
+        <Badge className="bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-semibold">
+          <AlertTriangle className="size-4" /> Cần ôn thêm
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="outline" className="text-[#475467] border-[#dce2ee] flex items-center gap-1.5 px-3 py-1 text-xs sm:text-sm font-medium bg-[#f8fafc]">
+        <HelpCircle className="size-4" /> Chưa luyện
+      </Badge>
+    );
   };
 
   return (
@@ -152,11 +170,11 @@ export function SkillBreakdownList({
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-300",
-                        skill.proficiencyStatus === "NEEDS_PRACTICE"
+                        isNeedsPracticeStatus(skill.proficiencyStatus)
                           ? "bg-rose-500"
-                          : skill.proficiencyStatus === "INSUFFICIENT_DATA"
-                          ? "bg-slate-400"
-                          : "bg-[#0758d9]"
+                          : isMasteredStatus(skill.proficiencyStatus) || isImprovingStatus(skill.proficiencyStatus)
+                          ? "bg-[#0758d9]"
+                          : "bg-slate-400"
                       )}
                       style={{ width: `${scorePercent}%` }}
                     />

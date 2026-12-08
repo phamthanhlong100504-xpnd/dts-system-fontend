@@ -1,8 +1,23 @@
 export type ProficiencyStatus =
   | "MASTERED"
+  | "RELATIVELY_STABLE"
   | "DEVELOPING"
+  | "IMPROVING"
   | "NEEDS_PRACTICE"
+  | "NEEDS_REINFORCEMENT"
   | "INSUFFICIENT_DATA";
+
+export function isMasteredStatus(status?: string | null): boolean {
+  return status === "MASTERED" || status === "RELATIVELY_STABLE";
+}
+
+export function isImprovingStatus(status?: string | null): boolean {
+  return status === "DEVELOPING" || status === "IMPROVING";
+}
+
+export function isNeedsPracticeStatus(status?: string | null): boolean {
+  return status === "NEEDS_PRACTICE" || status === "NEEDS_REINFORCEMENT";
+}
 
 export interface LearnerSkillProfile {
   id?: string | null;
@@ -71,13 +86,20 @@ export interface DueReviewsResponse {
 }
 
 export interface StudyPlanItem {
-  id: string;
-  userId: string;
-  licenseClass: string;
+  planId: string;
   status: string;
-  targetQuestionCount: number;
-  completedQuestionsCount: number;
-  createdAt: string;
+  totalQuestions: number;
+  estimatedMinutes: number;
+  focusSkills: string[];
+  reason: string;
+  questions: RecommendedQuestionItem[];
+}
+
+export interface StartPlanSessionResponse {
+  practiceSessionId: string;
+  status: string;
+  reusedExistingSession: boolean;
+  questionSnapshot: RecommendedQuestionItem[];
 }
 
 /** Từ điển mô tả tiếng Việt cho 14 kỹ năng chuẩn */

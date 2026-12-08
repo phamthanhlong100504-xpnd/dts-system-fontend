@@ -10,10 +10,19 @@ import Link from "next/link";
 interface DueReviewsBannerProps {
   dueSkills: LearnerSkillProfile[];
   dueCount: number;
+  licenseClass: string;
 }
 
-export function DueReviewsBanner({ dueSkills, dueCount }: DueReviewsBannerProps) {
+export function DueReviewsBanner({ dueSkills, dueCount, licenseClass }: DueReviewsBannerProps) {
   if (dueCount === 0) return null;
+
+  const skillCodes = dueSkills
+    .map((s) => s.skillCode)
+    .filter(Boolean)
+    .join(",");
+  const practiceHref = `/adaptive-learning/practice?mode=due&licenseClass=${encodeURIComponent(licenseClass)}${
+    skillCodes ? `&skills=${encodeURIComponent(skillCodes)}` : ""
+  }`;
 
   return (
     <div className="rounded-2xl border border-[#c7d7fe] bg-[#f5f8ff] p-6 shadow-xs">
@@ -44,7 +53,7 @@ export function DueReviewsBanner({ dueSkills, dueCount }: DueReviewsBannerProps)
           </div>
         </div>
 
-        <Link href="/practice" className="shrink-0">
+        <Link href={practiceHref} className="shrink-0">
           <Button
             size="lg"
             className="bg-[#0758d9] hover:bg-[#0649b8] text-white text-base font-semibold h-11 px-6 rounded-xl shadow-xs cursor-pointer"
