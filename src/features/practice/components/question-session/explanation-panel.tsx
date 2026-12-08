@@ -2,9 +2,7 @@
 
 import {
   BookOpen,
-  CheckCircle2,
   Lightbulb,
-  XCircle,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -53,18 +51,6 @@ export function ExplanationPanel({
                 : "bg-[#ffe3e1] text-[#b42318]"
             )}
           >
-            {isCorrect ? (
-              <CheckCircle2
-                className="size-3.5"
-                strokeWidth={2.4}
-              />
-            ) : (
-              <XCircle
-                className="size-3.5"
-                strokeWidth={2.4}
-              />
-            )}
-
             {isCorrect
               ? "Chính xác"
               : "Chưa chính xác"}

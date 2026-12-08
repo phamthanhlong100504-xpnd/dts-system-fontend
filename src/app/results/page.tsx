@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { RequireAuth } from "@/components/require-auth";
@@ -11,11 +11,12 @@ import { getHistoryDetail } from "@/features/result/result-service";
 import { ResultAnalyticsContent } from "@/features/result-analytics/components/result-analytics-content";
 import { PerformancePage } from "@/features/simulation-performance/components/performance-page";
 import { SimulationHistoryContent } from "@/features/simulation-performance/components/simulation-history";
+import { useLearningModule } from "@/features/simulation-performance/use-learning-module";
+import { resultsSegmentButton, resultsSegmentGroup } from "@/features/result-analytics/components/results-controls";
 import { usePerformanceContext } from "@/features/simulation-performance/use-performance";
 import { useLicenseHasHydrated, useLicenseStore } from "@/stores/license-store";
 
 type ResultsTab = "overview" | "history";
-type HistoryModule = "theory" | "simulation";
 
 export default function ResultsPage() {
   return (
@@ -47,62 +48,41 @@ function ResultsPageContent() {
     router.replace(next === "history" ? "/results?tab=history" : "/results");
   }
 
+  const headerActions = (
+    <div role="group" aria-label="Chế độ xem kết quả" className={resultsSegmentGroup}>
+      <button type="button" aria-pressed={activeTab === "overview"}
+        className={resultsSegmentButton} onClick={() => switchTab("overview")}>
+        Tổng quan &amp; Thống kê
+      </button>
+      <button type="button" aria-pressed={activeTab === "history"}
+        className={resultsSegmentButton} onClick={() => switchTab("history")}>
+        Lịch sử làm bài
+      </button>
+    </div>
+  );
+
   return (
     <main className="min-h-[calc(100vh-122px)] bg-[#f7f6fb] text-[#101828]">
-      <div className="mx-auto w-full max-w-[1320px] px-6 pt-6">
-        <div
-          role="tablist"
-          aria-label="Chế độ xem kết quả"
-          className="inline-flex rounded-xl border border-[#dce2ee] bg-white p-1 shadow-2xs"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "overview"}
-            onClick={() => switchTab("overview")}
-            className={`rounded-lg px-4 py-2 text-[14px] font-semibold transition-colors cursor-pointer ${
-              activeTab === "overview"
-                ? "bg-[#0758d9] text-white"
-                : "text-[#344054] hover:bg-[#f1f5f9]"
-            }`}
-          >
-            Tổng quan &amp; Thống kê
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "history"}
-            onClick={() => switchTab("history")}
-            className={`rounded-lg px-4 py-2 text-[14px] font-semibold transition-colors cursor-pointer ${
-              activeTab === "history"
-                ? "bg-[#0758d9] text-white"
-                : "text-[#344054] hover:bg-[#f1f5f9]"
-            }`}
-          >
-            Lịch sử làm bài
-          </button>
-        </div>
-      </div>
-
       {activeTab === "overview" ? (
-        <PerformancePage kind="analytics" licenseClass={selectedLicense}>
+        <PerformancePage kind="analytics" licenseClass={selectedLicense} headerActions={headerActions}>
           <ResultAnalyticsContent
             licenseClass={selectedLicense}
             onOpenHistory={() => switchTab("history")}
+            headerActions={headerActions}
           />
         </PerformancePage>
       ) : (
-        <UnifiedHistoryPanel licenseClass={selectedLicense} />
+        <UnifiedHistoryPanel licenseClass={selectedLicense} headerActions={headerActions} />
       )}
     </main>
   );
 }
 
-function UnifiedHistoryPanel({ licenseClass }: { licenseClass: string }) {
+function UnifiedHistoryPanel({ licenseClass, headerActions }: { licenseClass: string; headerActions: ReactNode }) {
   const router = useRouter();
   const context = usePerformanceContext(licenseClass);
   const simulationEnabled = context.license?.simulationEnabled === true;
-  const [historyModule, setHistoryModule] = useState<HistoryModule>("theory");
+  const historyModule = useLearningModule(licenseClass, simulationEnabled);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const resolvingRef = useRef(false);
 
@@ -126,52 +106,40 @@ function UnifiedHistoryPanel({ licenseClass }: { licenseClass: string }) {
     }
   }
 
+  if (context.isLoading) {
+    return <div className="mx-auto grid max-w-[1320px] gap-4 px-6 pt-8">
+      {headerActions}
+      <p role="status">Đang tải thông tin hạng bằng…</p>
+    </div>;
+  }
+  const showingSimulation = simulationEnabled && historyModule === "simulation";
+  if (!context.license || (showingSimulation && (!context.mode || !context.scope.userId))) {
+    return (
+      <div className="mx-auto grid max-w-[1320px] gap-4 px-6 pt-8">
+        {headerActions}
+        <p role="alert">{context.error ?? "Chưa tải được dữ liệu lịch sử."}</p>
+        <button type="button" onClick={() => void context.refetch()} className="justify-self-start font-semibold text-[#0758d9]">
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+  if (showingSimulation) {
+    return (
+      <SimulationHistoryContent
+        key={`${context.scope.userId}:${licenseClass}:${context.scope.policyVersion}:sim`}
+        scope={context.scope}
+        headerActions={headerActions}
+      />
+    );
+  }
   return (
-    <div>
-      {simulationEnabled && (
-        <div className="mx-auto w-full max-w-[1320px] px-6 pt-4">
-          <div className="inline-flex rounded-lg border border-[#dce2ee] bg-white p-1">
-            <button
-              type="button"
-              aria-pressed={historyModule === "theory"}
-              onClick={() => setHistoryModule("theory")}
-              className={`rounded-md px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors cursor-pointer ${
-                historyModule === "theory"
-                  ? "bg-[#eef2ff] text-[#0758d9]"
-                  : "text-[#475467] hover:text-[#101828]"
-              }`}
-            >
-              Lý thuyết
-            </button>
-            <button
-              type="button"
-              aria-pressed={historyModule === "simulation"}
-              onClick={() => setHistoryModule("simulation")}
-              className={`rounded-md px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors cursor-pointer ${
-                historyModule === "simulation"
-                  ? "bg-[#eef2ff] text-[#0758d9]"
-                  : "text-[#475467] hover:text-[#101828]"
-              }`}
-            >
-              Mô phỏng
-            </button>
-          </div>
-        </div>
-      )}
-
-      {simulationEnabled && historyModule === "simulation" && context.scope ? (
-        <SimulationHistoryContent
-          key={`${context.scope.userId}:${licenseClass}:sim`}
-          scope={context.scope}
-        />
-      ) : (
-        <HistoryContent
-          key={`${licenseClass}:theory`}
-          licenseClass={licenseClass}
-          onViewResult={handleViewResult}
-          resolvingId={resolvingId}
-        />
-      )}
-    </div>
+    <HistoryContent
+      key={`${licenseClass}:theory`}
+      licenseClass={licenseClass}
+      onViewResult={handleViewResult}
+      resolvingId={resolvingId}
+      headerActions={headerActions}
+    />
   );
 }

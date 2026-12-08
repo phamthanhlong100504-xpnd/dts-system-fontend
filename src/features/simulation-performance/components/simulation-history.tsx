@@ -1,6 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { HistoryDateFilter } from "@/features/history/components/history-date-filter";
+import { historyDateBounds, type HistoryDateRange } from "@/features/history/history-date-range";
+import { resultsControlRow } from "@/features/result-analytics/components/results-controls";
 import { ArrowRight, FileText } from "lucide-react";
 import { resultReferencePath } from "../performance-contract";
 import {
@@ -32,8 +35,10 @@ function range(period: Period) {
 }
 export function SimulationHistoryContent({
   scope,
+  headerActions,
 }: {
   scope: PerformanceScope;
+  headerActions?: ReactNode;
 }) {
   const [activity, setActivity] = useState<
       "ALL" | NonNullable<HistoryFilters["activityType"]>
@@ -43,12 +48,13 @@ export function SimulationHistoryContent({
     >("ALL"),
     [period, setPeriod] = useState<Period>("LAST_30_DAYS"),
     [dates, setDates] = useState(() => range("LAST_30_DAYS")),
+    [custom, setCustom] = useState<HistoryDateRange | null>(null),
     [page, setPage] = useState(0),
     [pin, setPin] = useState<ReadPin>({});
   const filters: HistoryFilters = {
     activityType: activity === "ALL" ? undefined : activity,
     result: result === "ALL" ? undefined : result,
-    ...dates,
+    ...(custom ? historyDateBounds(custom) : dates),
     page,
     size: 7,
     ...pin,
@@ -63,8 +69,9 @@ export function SimulationHistoryContent({
   }
   function refresh() {
     reset();
-    if (period === "ALL") void q.refetch();
-    else setDates(range(period));
+    if (custom || period === "ALL") {
+      if (page === 0 && pin.asOf === undefined && pin.watermark === undefined) void q.refetch();
+    } else setDates(range(period));
   }
   const duration =
     data?.content.some((i) => i.durationSeconds !== null) ?? false;
@@ -77,11 +84,14 @@ export function SimulationHistoryContent({
             Xem lại kết quả các bài thi thử mô phỏng đã hoàn thành.
           </p>
         </div>
-        <div className={styles.actions}>
-          <span className={styles.pill}>
-            Tổng cộng: <strong>{number(data?.totalElements)} lượt thi</strong>
-          </span>
-          <Retry onClick={refresh} busy={q.isFetching} />
+        <div className={resultsControlRow}>
+          {headerActions}
+          <div className={styles.actions}>
+            <span className={styles.pill}>
+              Tổng cộng: <strong>{number(data?.totalElements)} lượt thi</strong>
+            </span>
+            <Retry onClick={refresh} busy={q.isFetching} />
+          </div>
         </div>
       </div>
       <section className={styles.panel}>
@@ -116,24 +126,38 @@ export function SimulationHistoryContent({
               <option value="FAILED">Chưa đạt</option>
             </select>
           </label>
-          <label className={styles.field}>
-            Thời gian
-            <select
-              aria-label="Thời gian"
-              value={period}
-              onChange={(e) => {
-                const p = e.target.value as Period;
-                setPeriod(p);
-                setDates(range(p));
+          {headerActions ? (
+            <HistoryDateFilter
+              period={period}
+              selected={custom}
+              onPeriodChange={(value) => {
+                setCustom(null);
+                setPeriod(value);
+                setDates(range(value));
                 reset();
               }}
-            >
-              <option value="LAST_7_DAYS">7 ngày gần đây</option>
-              <option value="LAST_30_DAYS">30 ngày gần đây</option>
-              <option value="LAST_90_DAYS">90 ngày gần đây</option>
-              <option value="ALL">Tất cả thời gian</option>
-            </select>
-          </label>
+              onRangeChange={(value) => { setCustom(value); reset(); }}
+            />
+          ) : (
+            <label className={styles.field}>
+              Thời gian
+              <select
+                aria-label="Thời gian"
+                value={period}
+                onChange={(e) => {
+                  const p = e.target.value as Period;
+                  setPeriod(p);
+                  setDates(range(p));
+                  reset();
+                }}
+              >
+                <option value="LAST_7_DAYS">7 ngày gần đây</option>
+                <option value="LAST_30_DAYS">30 ngày gần đây</option>
+                <option value="LAST_90_DAYS">90 ngày gần đây</option>
+                <option value="ALL">Tất cả thời gian</option>
+              </select>
+            </label>
+          )}
         </div>
       </section>
       <ReadState loading={q.isPending} error={q.isError} onRetry={refresh} />

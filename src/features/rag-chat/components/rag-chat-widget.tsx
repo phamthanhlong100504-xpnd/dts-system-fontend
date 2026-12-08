@@ -19,6 +19,7 @@ import { useAuthStore, isAuthenticatedSelector, useHasHydrated } from "@/stores/
 import { usesAdminHeaderChat } from "@/features/admin/foundation/admin-navigation";
 import { useRAGStore } from "../rag-store";
 import { useRAGChat } from "../use-rag-chat";
+import { AiInstructorLauncher } from "./ai-instructor-launcher";
 import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
 import { QuestionDetailCard } from "./question-detail-card";
@@ -120,32 +121,11 @@ export function RAGChatWidget() {
     <>
       {/* 1. Nút Floating Action Button mở Chat (Góc dưới phải - chỉ hiện ở trang học viên nếu chưa ẩn) */}
       {!isOpen && !headerChat && !isPillHidden && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-1 rounded-full bg-linear-to-r from-blue-600 via-indigo-600 to-purple-600 p-1 shadow-xl transition-all duration-200 hover:shadow-2xl">
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="flex items-center gap-2.5 px-3 py-2 text-white cursor-pointer"
-            aria-label="Mở Trợ lý AI DTS"
-          >
-            <div className="relative">
-              <Bot className="size-5" />
-              <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-emerald-400 border-2 border-indigo-600 animate-pulse" />
-            </div>
-            <span className="text-xs font-bold tracking-wide">Hỏi Giảng viên AI</span>
-            <span className="size-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
-              <Sparkles className="size-3 text-yellow-300" />
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPillHidden(true)}
-            title="Ẩn nút nổi"
-            aria-label="Ẩn nút Hỏi Giảng viên AI"
-            className="mr-1 rounded-full p-1 text-white/80 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
+        <AiInstructorLauncher
+          avoidCriticalCard={pathname === "/practice"}
+          onOpen={() => setIsOpen(true)}
+          onHide={() => setPillHidden(true)}
+        />
       )}
 
       {/* 2. Cửa sổ Chat Widget nổi */}
