@@ -1,8 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import type { LearnerSkillProfile } from "../types";
-import { SKILL_METADATA_MAP } from "../types";
+import {
+  isImprovingStatus,
+  isMasteredStatus,
+  isNeedsPracticeStatus,
+  SKILL_METADATA_MAP,
+  type LearnerSkillProfile,
+} from "../types";
 import { cn } from "@/lib/utils";
 
 interface SkillRadarChartProps {
@@ -140,9 +145,9 @@ export function SkillRadarChart({
           const scorePercent = Math.round((p.skill.masteryScore ?? 0.5) * 100);
 
           let pointColor = "#94a3b8";
-          if (p.skill.proficiencyStatus === "MASTERED") pointColor = "#0758d9";
-          else if (p.skill.proficiencyStatus === "NEEDS_PRACTICE") pointColor = "#e11d48";
-          else if (p.skill.proficiencyStatus === "DEVELOPING") pointColor = "#3b82f6";
+          if (isMasteredStatus(p.skill.proficiencyStatus)) pointColor = "#0758d9";
+          else if (isNeedsPracticeStatus(p.skill.proficiencyStatus)) pointColor = "#e11d48";
+          else if (isImprovingStatus(p.skill.proficiencyStatus)) pointColor = "#3b82f6";
 
           return (
             <g

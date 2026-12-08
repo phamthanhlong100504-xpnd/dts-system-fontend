@@ -1,12 +1,15 @@
 import axios, { AxiosRequestConfig, AxiosResponse } from "axios";
 import { getAccessToken, useAuthStore } from "@/stores/auth-store";
+import { practiceApi } from "@/lib/api";
 import { unwrap, ApiEnvelope } from "@/lib/api/envelope";
+import type { Question } from "@/features/practice/practice-service";
 import type {
   LearnerProfileResponse,
   SimulationPlaylistResponse,
   RecommendationsResponse,
   DueReviewsResponse,
   StudyPlanItem,
+  StartPlanSessionResponse,
 } from "./types";
 
 const BASE_URL = "/api/learning-intelligence/v1";
@@ -95,6 +98,29 @@ export async function createStudyPlan(
     licenseClass,
     targetQuestionCount,
   });
+}
+
+export async function startStudyPlanSession(
+  planId: string,
+  idempotencyKey?: string
+): Promise<StartPlanSessionResponse> {
+  return learningIntelligenceApi.post<StartPlanSessionResponse>(
+    `/me/plans/${encodeURIComponent(planId)}/start`,
+    {},
+    idempotencyKey
+      ? { headers: { "X-Idempotency-Key": idempotencyKey } }
+      : undefined
+  );
+}
+
+export async function fetchPracticeQuestionById(
+  questionId: number
+): Promise<Question | null> {
+  try {
+    return await practiceApi.get<Question>(`/v1/questions/${questionId}`);
+  } catch {
+    return null;
+  }
 }
 
 /**

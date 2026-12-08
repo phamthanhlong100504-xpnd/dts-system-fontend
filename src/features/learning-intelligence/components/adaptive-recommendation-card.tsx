@@ -1,11 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import type { RecommendedQuestionItem } from "../types";
 import { SKILL_METADATA_MAP } from "../types";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ListChecks, Loader2 } from "lucide-react";
 import { useCreateStudyPlan } from "../use-learning-intelligence";
+import { startStudyPlanSession } from "../learning-intelligence-service";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -20,21 +21,66 @@ export function AdaptiveRecommendationCard({
 }: AdaptiveRecommendationCardProps) {
   const router = useRouter();
   const createPlanMutation = useCreateStudyPlan();
+  const [starting, setStarting] = useState(false);
 
-  const handleStartSmartPractice = () => {
-    createPlanMutation.mutate(
-      { licenseClass, targetQuestionCount: 20 },
-      {
-        onSuccess: () => {
-          toast.success("Đã tạo bài ôn tập theo nội dung bạn cần luyện!");
-          router.push("/practice");
-        },
-        onError: (err) => {
-          toast.error("Chưa thể tạo bài ôn tập lúc này: " + (err instanceof Error ? err.message : "Vui lòng thử lại sau"));
-        },
+  const handleStartSmartPractice = async () => {
+    if (starting || createPlanMutation.isPending) return;
+    setStarting(true);
+    try {
+      const plan = await createPlanMutation.mutateAsync({
+        licenseClass,
+        targetQuestionCount: 15,
+      });
+
+      let practiceSessionId = plan.planId;
+      let questions = plan.questions;
+
+      try {
+        const started = await startStudyPlanSession(
+          plan.planId,
+          `plan-start:${plan.planId}`
+        );
+        if (started.practiceSessionId) {
+          practiceSessionId = started.practiceSessionId;
+        }
+        if (Array.isArray(started.questionSnapshot) && started.questionSnapshot.length > 0) {
+          questions = started.questionSnapshot;
+        }
+      } catch {
+        // Fallback smoothly using planId & plan.questions if /start fails
       }
-    );
+
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          `dts:adaptive-session:${plan.planId}`,
+          JSON.stringify({
+            planId: plan.planId,
+            practiceSessionId,
+            licenseClass,
+            mode: "adaptive",
+            reason: plan.reason,
+            questions,
+          })
+        );
+      }
+
+      toast.success("Đã chuẩn bị bài ôn tập phù hợp với bạn!");
+      router.push(
+        `/adaptive-learning/practice?planId=${encodeURIComponent(
+          plan.planId
+        )}&licenseClass=${encodeURIComponent(licenseClass)}&mode=adaptive`
+      );
+    } catch (err) {
+      toast.error(
+        "Chưa thể tạo bài ôn tập lúc này: " +
+          (err instanceof Error ? err.message : "Vui lòng thử lại sau")
+      );
+    } finally {
+      setStarting(false);
+    }
   };
+
+  const isBusy = starting || createPlanMutation.isPending;
 
   return (
     <div className="bg-white rounded-2xl border border-[#dce2ee] p-6 sm:p-7 shadow-sm flex flex-col h-full">
@@ -56,10 +102,10 @@ export function AdaptiveRecommendationCard({
         <Button
           size="default"
           onClick={handleStartSmartPractice}
-          disabled={createPlanMutation.isPending}
+          disabled={isBusy}
           className="bg-[#0758d9] hover:bg-[#0649b8] text-white shadow-xs text-sm sm:text-base font-semibold h-11 px-5 rounded-xl shrink-0 cursor-pointer"
         >
-          {createPlanMutation.isPending ? (
+          {isBusy ? (
             <>
               <Loader2 className="size-4 mr-2 animate-spin" />
               Đang chuẩn bị...

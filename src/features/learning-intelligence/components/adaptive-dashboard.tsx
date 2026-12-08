@@ -14,7 +14,13 @@ import { WeakestSimulationPlaylist } from "./weakest-simulation-playlist";
 import { DueReviewsBanner } from "./due-reviews-banner";
 import { AdaptiveRecommendationCard } from "./adaptive-recommendation-card";
 import { useLicenseStore } from "@/stores/license-store";
-import { SKILL_METADATA_MAP, type LearnerSkillProfile } from "../types";
+import {
+  isImprovingStatus,
+  isMasteredStatus,
+  isNeedsPracticeStatus,
+  SKILL_METADATA_MAP,
+  type LearnerSkillProfile,
+} from "../types";
 import {
   AlertTriangle,
   BookOpen,
@@ -48,8 +54,8 @@ export function AdaptiveDashboard() {
   const recommendations = recommendationsQuery.data?.items || [];
 
   // Tính các chỉ số tổng quan
-  const masteredCount = skills.filter((s) => s.proficiencyStatus === "MASTERED").length;
-  const needsPracticeCount = skills.filter((s) => s.proficiencyStatus === "NEEDS_PRACTICE").length;
+  const masteredCount = skills.filter((s) => isMasteredStatus(s.proficiencyStatus)).length;
+  const needsPracticeCount = skills.filter((s) => isNeedsPracticeStatus(s.proficiencyStatus)).length;
   const avgMastery = skills.length
     ? Math.round(
         (skills.reduce((acc, cur) => acc + (cur.masteryScore ?? 0.5), 0) / skills.length) * 100
@@ -59,7 +65,7 @@ export function AdaptiveDashboard() {
   // Chủ đề đang xem chi tiết bên cạnh biểu đồ
   const inspectedSkill =
     selectedSkill ||
-    skills.find((s) => s.proficiencyStatus === "NEEDS_PRACTICE") ||
+    skills.find((s) => isNeedsPracticeStatus(s.proficiencyStatus)) ||
     skills.find((s) => s.totalAttemptsCount > 0) ||
     skills[0] ||
     null;
@@ -115,7 +121,7 @@ export function AdaptiveDashboard() {
       </div>
 
       {/* 2. Nhắc nhở ôn tập nếu có chủ đề đến hạn */}
-      <DueReviewsBanner dueSkills={dueReviews} dueCount={dueCount} />
+      <DueReviewsBanner dueSkills={dueReviews} dueCount={dueCount} licenseClass={selectedLicense} />
 
       {/* 3. Thẻ thống kê tổng quan — nền trắng, điểm nhấn xanh dương đồng nhất */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -213,15 +219,15 @@ export function AdaptiveDashboard() {
                     </h3>
                   </div>
 
-                  {inspectedSkill.proficiencyStatus === "MASTERED" ? (
+                  {isMasteredStatus(inspectedSkill.proficiencyStatus) ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-[#eef2ff] text-[#0758d9] border border-[#c7d7fe] shrink-0">
                       <CheckCircle2 className="size-4" /> Đã vững
                     </span>
-                  ) : inspectedSkill.proficiencyStatus === "NEEDS_PRACTICE" ? (
+                  ) : isNeedsPracticeStatus(inspectedSkill.proficiencyStatus) ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
                       <AlertTriangle className="size-4" /> Cần ôn thêm
                     </span>
-                  ) : inspectedSkill.proficiencyStatus === "DEVELOPING" ? (
+                  ) : isImprovingStatus(inspectedSkill.proficiencyStatus) ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-[#f0f7ff] text-[#1d4ed8] border border-[#dbeafe] shrink-0">
                       <TrendingUp className="size-4" /> Đang tiến bộ
                     </span>
