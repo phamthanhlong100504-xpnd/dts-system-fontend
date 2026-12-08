@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  CheckCircle2,
   Clock3,
   FileText,
   Loader2,
   Play,
   RotateCcw,
-  XCircle,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -398,22 +396,6 @@ function StatusBadge({
           "bg-[#dce8ff] text-[#0758d9]"
       )}
     >
-      {tone ===
-        "passed" && (
-        <CheckCircle2
-          className="size-3.5"
-          strokeWidth={2.4}
-        />
-      )}
-
-      {tone ===
-        "failed" && (
-        <XCircle
-          className="size-3.5"
-          strokeWidth={2.4}
-        />
-      )}
-
       {tone ===
         "progress" && (
         <span className="size-1.5 rounded-full bg-current" />

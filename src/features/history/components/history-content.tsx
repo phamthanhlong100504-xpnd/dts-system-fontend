@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { HistoryTable } from "./history-table";
 import { HistoryToolbar } from "./history-toolbar";
 import type {
   HistoryListItem, HistoryPeriodFilter, HistoryResultFilter, HistoryTypeFilter,
 } from "../history-types";
+import { historyDateBounds, type HistoryDateRange } from "../history-date-range";
 import { useHistoryList } from "../use-history";
 
 interface HistoryContentProps {
   licenseClass: string;
   onViewResult: (item: HistoryListItem) => void;
   resolvingId?: string | null;
+  headerActions?: ReactNode;
 }
 const PAGE_SIZE = 7;
 
@@ -32,29 +34,31 @@ function periodRange(period: HistoryPeriodFilter): { from?: string; to?: string 
   };
 }
 
-export function HistoryContent({ licenseClass, onViewResult, resolvingId }: HistoryContentProps) {
+export function HistoryContent({ licenseClass, onViewResult, resolvingId, headerActions }: HistoryContentProps) {
   const [activityType, setActivityType] = useState<HistoryTypeFilter>("ALL");
   const [result, setResult] = useState<HistoryResultFilter>("ALL");
   const [period, setPeriod] = useState<HistoryPeriodFilter>("LAST_30_DAYS");
   const [range, setRange] = useState(() => periodRange("LAST_30_DAYS"));
+  const [custom, setCustom] = useState<HistoryDateRange | null>(null);
   const [page, setPage] = useState(0);
   const titleOverrides = useMemo<Record<string, string>>(() => ({}), []);
 
   // Quay lại tab: cập nhật mốc thời gian, để thấy kết quả mới do Kafka đồng bộ.
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible" && period !== "ALL") {
+      if (document.visibilityState === "visible" && !custom && period !== "ALL") {
         setPage(0);
         setRange(periodRange(period));
       }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [period]);
+  }, [period, custom]);
 
+  const bounds = custom ? historyDateBounds(custom) : range;
   const { data, isLoading, isError, refetch } = useHistoryList({
     licenseClass, activityType, result, period,
-    from: range.from, to: range.to, page, size: PAGE_SIZE,
+    from: bounds.from, to: bounds.to, page, size: PAGE_SIZE,
   });
 
   const visibleItems = useMemo(
@@ -64,14 +68,15 @@ export function HistoryContent({ licenseClass, onViewResult, resolvingId }: Hist
   const displayTotal = data?.totalPages === 1 ? visibleItems.length : (data?.total ?? 0);
 
   function updatePeriod(next: HistoryPeriodFilter) {
+    setCustom(null);
     setPeriod(next);
     setRange(periodRange(next));
     setPage(0);
   }
   function refresh() {
     setPage(0);
-    if (period === "ALL") {
-      void refetch();
+    if (custom || period === "ALL") {
+      if (page === 0) void refetch();
     } else {
       // Cặp from/to mới khiến query lấy cả kết quả được đồng bộ sau lần mở trang.
       setRange(periodRange(period));
@@ -81,6 +86,9 @@ export function HistoryContent({ licenseClass, onViewResult, resolvingId }: Hist
   return (
     <div className="font-dts mx-auto w-full max-w-[1320px] px-6 pb-12 pt-8 text-[#0f172a]">
       <HistoryToolbar
+        headerActions={headerActions}
+        customRange={custom}
+        onCustomRange={(value) => { setCustom(value); setPage(0); }}
         total={displayTotal}
         activityType={activityType}
         result={result}

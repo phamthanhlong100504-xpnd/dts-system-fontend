@@ -4,13 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
-  CheckCircle2,
   Info,
   Loader2,
   RotateCcw,
   ShieldAlert,
   Sparkles,
-  XCircle,
 } from "lucide-react";
 
 import { useRAGStore } from "@/features/rag-chat/rag-store";
@@ -334,12 +332,6 @@ function CriticalFeedback({
               : "text-[#b42318]"
           )}
         >
-          {isCorrect ? (
-            <CheckCircle2 className="size-4" />
-          ) : (
-            <XCircle className="size-4" />
-          )}
-
           {isCorrect
             ? "Chính xác"
             : "Chưa chính xác"}

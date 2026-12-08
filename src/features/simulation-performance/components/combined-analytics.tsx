@@ -1,16 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
   ChartNoAxesColumnIncreasing,
   ClipboardList,
+  Zap,
 } from "lucide-react";
 import type {
   CombinedAnalytics,
   PerformancePeriod,
 } from "../performance-contract";
+import { resultsControlRow, resultsSegmentButton, resultsSegmentGroup } from "@/features/result-analytics/components/results-controls";
 import { resultReferencePath } from "../performance-contract";
 import {
   performanceSource,
@@ -29,14 +31,21 @@ import {
 } from "./performance-ui";
 export function CombinedAnalyticsContent({
   scope,
+  headerActions,
 }: {
   scope: PerformanceScope;
+  headerActions?: ReactNode;
 }) {
   const [period, setPeriod] = useState<PerformancePeriod>("30D");
   const q = usePerformanceRead(scope, "analytics", [period], (signal) =>
     performanceSource.analytics(scope, period, {}, signal),
   );
   const data = q.data;
+  const firstFailure = data?.recentResults.findIndex((item) => item.result !== "PASSED") ?? -1;
+  const streak = data && !data.partial && data.recentResults.length > 0
+    ? firstFailure < 0 ? data.recentResults.length : firstFailure
+    : null;
+  const lowerBound = firstFailure < 0 && streak !== null && data?.summary.attempts !== streak;
   return (
     <div className={styles.container}>
       <div className={styles.headingRow}>
@@ -47,27 +56,20 @@ export function CombinedAnalyticsContent({
             <strong>{scope.licenseClass}</strong>.
           </p>
         </div>
-        <div
-          className={styles.periods}
-          role="group"
-          aria-label="Khoảng thời gian thống kê"
-        >
-          {(
-            [
+        <div className={resultsControlRow}>
+          {headerActions}
+          <div className={resultsSegmentGroup} role="group" aria-label="Khoảng thời gian thống kê">
+            {([
               ["7D", "7 ngày"],
               ["30D", "30 ngày"],
               ["ALL", "Tất cả thời gian"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={period === value}
-              onClick={() => setPeriod(value)}
-            >
-              {label}
-            </button>
-          ))}
+            ] as const).map(([value, label]) => (
+              <button type="button" key={value} aria-pressed={period === value}
+                className={resultsSegmentButton} onClick={() => setPeriod(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <ReadState
@@ -97,6 +99,13 @@ export function CombinedAnalyticsContent({
               suffix="lượt thi"
               icon={<ClipboardList aria-hidden="true" />}
             />
+            <MetricCard
+              label="Chuỗi lượt đạt"
+              value={streak}
+              suffix="lượt"
+              minimum={lowerBound}
+              icon={<Zap aria-hidden="true" />}
+            />
           </div>
           <section className={`${styles.panel} ${styles.pad}`}>
             <div className={styles.between}>
@@ -125,7 +134,7 @@ export function CombinedAnalyticsContent({
               </div>
               <Link
                 className={styles.textLink}
-                href="/practice/history"
+                href="/results?tab=history"
                 prefetch={false}
               >
                 Xem toàn bộ lịch sử →

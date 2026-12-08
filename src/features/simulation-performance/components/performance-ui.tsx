@@ -154,11 +154,13 @@ export function MetricCard({
   label,
   value,
   suffix,
+  minimum = false,
   icon,
 }: {
   label: string;
   value: number | null;
   suffix?: string;
+  minimum?: boolean;
   icon: ReactNode;
 }) {
   return (
@@ -167,8 +169,8 @@ export function MetricCard({
         {label}
         <span className={styles.iconBox}>{icon}</span>
       </h2>
-      <p className={styles.metric}>
-        {number(value)}
+      <p className={styles.metric} aria-label={minimum && value !== null ? `Ít nhất ${number(value)} ${suffix ?? ""}`.trim() : undefined}>
+        {number(value)}{minimum && value !== null && "+"}
         {suffix && value !== null && <small> {suffix}</small>}
       </p>
     </section>

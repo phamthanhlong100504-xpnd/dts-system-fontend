@@ -5,10 +5,8 @@ import {
   ArrowRight,
   Bookmark,
   Check,
-  CheckCircle2,
   Info,
   Sparkles,
-  XCircle,
 } from "lucide-react";
 import { useRAGStore } from "@/features/rag-chat/rag-store";
 import { MediaImage } from "@/components/ui/media-image";
@@ -756,11 +754,6 @@ function FeedbackPanel({
               : "bg-[#fee4e2] text-[#b42318]"
           )}
         >
-          {isCorrect ? (
-            <CheckCircle2 className="size-3.5" />
-          ) : (
-            <XCircle className="size-3.5" />
-          )}
           {isCorrect ? "Chính xác" : "Chưa chính xác"}
         </span>
 
