@@ -4,8 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
-  Check,
   Info,
+  RotateCcw,
   Sparkles,
 } from "lucide-react";
 import { useRAGStore } from "@/features/rag-chat/rag-store";
@@ -26,12 +26,6 @@ import {
   useSetChapterBookmark,
 } from "@/features/practice/use-chapter-session";
 import { useChapterLearningOverview } from "@/features/practice/use-chapter-overview";
-import {
-  useActiveChapterReviewSession,
-  useFinishChapterReviewSession,
-  useRecordChapterReviewAnswer,
-  useSaveChapterReviewCursor,
-} from "@/features/practice/use-chapter-review-session";
 import { cn } from "@/lib/utils";
 interface ChapterSessionContentProps {
   licenseClass: string;
@@ -58,8 +52,11 @@ export function ChapterSessionContent({
     Record<string, number>
   >({});
 
-  const [normalStartedByScope, setNormalStartedByScope] = useState<
-    Record<string, boolean>
+  const [reviewAnswersByScope, setReviewAnswersByScope] = useState<
+    Record<
+      string,
+      Record<number, { selectedAnswer: string; isCorrect: boolean }>
+    >
   >({});
   const lastSavedCursorRef = useRef("");
   const normalizedLicense = licenseClass.trim().toUpperCase();
@@ -99,56 +96,13 @@ export function ChapterSessionContent({
     (chapter) => chapter.chapterId === chapterId
   );
 
-  const isReviewMode =
-    chapterOverview?.status === "COMPLETED" &&
-    !normalStartedByScope[initializationScope];
-
-  const reviewQuery = useActiveChapterReviewSession(
-    chapterId,
-    normalizedLicense,
-    isReviewMode
-  );
-  const reviewSession = isReviewMode ? reviewQuery.data : undefined;
-  const reviewAnswerMutation = useRecordChapterReviewAnswer(
-    normalizedLicense,
-    chapterId
-  );
-  const reviewCursorMutation = useSaveChapterReviewCursor(
-    normalizedLicense,
-    chapterId
-  );
-  const finishReviewMutation = useFinishChapterReviewSession(
-    normalizedLicense,
-    chapterId
+  const isReviewMode = chapterOverview?.status === "COMPLETED";
+  const reviewAnswers = useMemo(
+    () => reviewAnswersByScope[initializationScope] ?? {},
+    [initializationScope, reviewAnswersByScope]
   );
 
   const sessionQuestions = useMemo<ChapterSessionQuestion[]>(() => {
-    if (isReviewMode) {
-      if (!reviewSession) return [];
-      return [...reviewSession.questions]
-        .sort((a, b) => a.position - b.position)
-        .map((question) => {
-          const answer = reviewSession.answers[String(question.questionId)];
-          const answered = Boolean(answer);
-          return {
-            id: question.questionId,
-            chapter: chapterId,
-            questionText: question.questionText,
-            options: question.options,
-            position: question.position,
-            isCritical: question.isCritical,
-            imageUrl: question.imageUrl ?? undefined,
-            mediaFileId: question.mediaFileId ?? undefined,
-            correctAnswer: answer?.correctAnswer,
-            explanation: answer?.explanation,
-            bookmarked: bookmarkedIds.has(question.questionId),
-            learned: answered,
-            selectedAnswer: answer?.selectedAnswer,
-            answered,
-            isCorrect: answer?.isCorrect,
-          };
-        });
-    }
     return questions.flatMap((question, index) => {
       if (
         question.id == null ||
@@ -156,6 +110,23 @@ export function ChapterSessionContent({
         !Array.isArray(question.options)
       ) {
         return [];
+      }
+      if (isReviewMode) {
+        const reviewAnswer = reviewAnswers[question.id];
+        const answered = Boolean(reviewAnswer);
+        return [{
+          ...question,
+          id: question.id,
+          chapter: question.chapter ?? chapterId,
+          questionText: question.questionText,
+          options: question.options,
+          position: index + 1,
+          learned: answered,
+          bookmarked: bookmarkedIds.has(question.id),
+          selectedAnswer: reviewAnswer?.selectedAnswer,
+          answered,
+          isCorrect: reviewAnswer?.isCorrect,
+        }];
       }
       const learnedAnswer = answerByQuestion.get(question.id);
       const answered = Boolean(learnedAnswer);
@@ -179,23 +150,13 @@ export function ChapterSessionContent({
     chapterId,
     isReviewMode,
     questions,
-    reviewSession,
+    reviewAnswers,
   ]);
   const totalQuestions = sessionQuestions.length;
 
   const resumePosition = useMemo(() => {
     if (sessionQuestions.length === 0) return 1;
-    if (isReviewMode && reviewSession) {
-      const savedIndex = sessionQuestions.findIndex(
-        (question) => question.id === reviewSession.currentQuestionId
-      );
-      if (savedIndex >= 0) return savedIndex + 1;
-      if (
-        reviewSession.currentPosition >= 1 &&
-        reviewSession.currentPosition <= sessionQuestions.length
-      ) {
-        return reviewSession.currentPosition;
-      }
+    if (isReviewMode) {
       return 1;
     }
     for (const questionId of [
@@ -213,7 +174,6 @@ export function ChapterSessionContent({
     chapterOverview?.lastQuestionId,
     chapterOverview?.resumeQuestionId,
     isReviewMode,
-    reviewSession,
     sessionQuestions,
   ]);
   const currentPosition =
@@ -268,8 +228,7 @@ export function ChapterSessionContent({
   if (
     overviewQuery.isLoading ||
     learnedAnswersQuery.isLoading ||
-    bookmarksQuery.isLoading ||
-    (isReviewMode && (reviewQuery.isFetching || !reviewQuery.data) && !reviewQuery.isError)
+    bookmarksQuery.isLoading
   ) {
     return (
       <div className="font-dts flex min-h-[calc(100vh-64px)] items-center justify-center bg-[#f7f6fb]">
@@ -282,8 +241,7 @@ export function ChapterSessionContent({
   if (
     overviewQuery.isError ||
     learnedAnswersQuery.isError ||
-    bookmarksQuery.isError ||
-    (isReviewMode && reviewQuery.isError)
+    bookmarksQuery.isError
   ) {
     return (
       <div className="font-dts flex min-h-[calc(100vh-64px)] items-center justify-center bg-[#f7f6fb] px-6">
@@ -301,7 +259,6 @@ export function ChapterSessionContent({
               void overviewQuery.refetch();
               void learnedAnswersQuery.refetch();
               void bookmarksQuery.refetch();
-              if (isReviewMode) void reviewQuery.refetch();
             }}
           >
             Thử lại
@@ -323,84 +280,41 @@ export function ChapterSessionContent({
       : 0;
 
   const currentAnswer = isReviewMode
-    ? reviewSession?.answers[String(currentQuestion.id)]
+    ? reviewAnswers[currentQuestion.id]
     : answerByQuestion.get(currentQuestion.id);
   const selectedAnswer = currentAnswer?.selectedAnswer;
-  const correctAnswer = normalizeAnswer(
-    isReviewMode
-      ? reviewSession?.answers[String(currentQuestion.id)]?.correctAnswer
-      : currentQuestion.correctAnswer
-  );
+  const correctAnswer = normalizeAnswer(currentQuestion.correctAnswer);
   const answered = Boolean(currentAnswer);
   const isCorrect = currentAnswer?.isCorrect === true;
   const bookmarked = bookmarkedIds.has(currentQuestion.id);
-  const reviewFinished = isReviewMode && reviewSession?.status === "COMPLETED";
   function goToPosition(position: number) {
     if (
       position < 1 || position > totalQuestions ||
       position === currentPosition
     ) return;
-    if (isReviewMode) {
-      if (!reviewSession || reviewAnswerMutation.isPending || reviewCursorMutation.isPending) return;
-      if (reviewFinished) {
-        setPositionByScope((current) => ({ ...current, [initializationScope]: position }));
-        return;
-      }
-      const target = sessionQuestions[position - 1];
-      if (!target) return;
-      // Hiển thị vị trí mới trong lúc chờ PUT, chưa xem là dữ liệu bền vững.
-      setPositionByScope((current) => ({
-        ...current,
-        [initializationScope]: position,
-      }));
-      reviewCursorMutation.mutate(
-        {
-          chapterId,
-          sessionId: reviewSession.reviewSessionId,
-          currentQuestionId: target.id,
-        },
-        {
-          onSettled: () => {
-            // Sau PUT + GET, quay lại dùng cursor chính thức của backend.
-            setPositionByScope((current) => {
-              const next = { ...current };
-              delete next[initializationScope];
-              return next;
-            });
-          },
-        }
-      );
-      return;
-    }
     setPositionByScope((current) => ({
       ...current,
       [initializationScope]: position,
     }));
   }
   function selectAnswer(label: string) {
-    if (
-      answered || reviewFinished || isRecordingAnswer ||
-      reviewAnswerMutation.isPending || reviewCursorMutation.isPending ||
-      (!isReviewMode && !correctAnswer)
-    ) return;
-    if (isReviewMode) {
-      if (!reviewSession) return;
-      reviewAnswerMutation.mutate({
-        chapterId,
-        sessionId: reviewSession.reviewSessionId,
-        questionId: currentQuestion.id,
-        selectedAnswer: label,
-      });
-      // Hook sẽ GET lại DB và cập nhật đúng answers/answeredQuestions.
-      return;
-    }
-    setNormalStartedByScope((current) => ({
-      ...current,
-      [initializationScope]: true,
-    }));
+    if (answered || isRecordingAnswer || !correctAnswer) return;
     const isCorrectAnswer = Boolean(
       correctAnswer && label.trim().toUpperCase() === correctAnswer.trim().toUpperCase()
     );
+    if (isReviewMode) {
+      setReviewAnswersByScope((current) => ({
+        ...current,
+        [initializationScope]: {
+          ...(current[initializationScope] ?? {}),
+          [currentQuestion.id]: {
+            selectedAnswer: label.trim().toUpperCase(),
+            isCorrect: isCorrectAnswer,
+          },
+        },
+      }));
+      return;
+    }
     recordAnswer({
       chapterId,
       licenseClass: normalizedLicense,
@@ -412,17 +326,16 @@ export function ChapterSessionContent({
       isCritical: Boolean(currentQuestion.isCritical),
     });
   }
-  function finishReview() {
-    if (
-      !isReviewMode || !reviewSession || reviewFinished ||
-      reviewAnswerMutation.isPending || reviewCursorMutation.isPending ||
-      finishReviewMutation.isPending ||
-      reviewSession.answeredQuestions !== reviewSession.totalQuestions
-    ) return;
-    finishReviewMutation.mutate({
-      chapterId,
-      sessionId: reviewSession.reviewSessionId,
+  function resetReview() {
+    setReviewAnswersByScope((current) => {
+      const next = { ...current };
+      delete next[initializationScope];
+      return next;
     });
+    setPositionByScope((current) => ({
+      ...current,
+      [initializationScope]: 1,
+    }));
   }
   function handleBookmark() {
     if (isBookmarkPending) {
@@ -478,7 +391,7 @@ export function ChapterSessionContent({
                 />
               </div>
             )}
-            {!correctAnswer && !isReviewMode && (
+            {!correctAnswer && (
               <div className="mt-5 rounded-[10px] border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-[12.5px] font-medium text-[#b54708]">
                 Câu hỏi này chưa có đáp án đúng trong dữ liệu Practice
                 Service.
@@ -492,12 +405,7 @@ export function ChapterSessionContent({
                   selectedAnswer={selectedAnswer}
                   correctAnswer={correctAnswer}
                   answered={answered}
-                  disabled={
-                    reviewFinished ||
-                    isRecordingAnswer ||
-                    reviewAnswerMutation.isPending ||
-                    (!isReviewMode && !correctAnswer)
-                  }
+                  disabled={isRecordingAnswer || !correctAnswer}
                   onSelect={selectAnswer}
                 />
               ))}
@@ -540,28 +448,19 @@ export function ChapterSessionContent({
                   />
                 </div>
               </div>
-              {isReviewMode && reviewFinished ? (
-                <span className="inline-flex h-10 items-center rounded-[9px] bg-[#ecfdf3] px-4 text-[13.5px] font-semibold text-[#067647]">
-                  Đã hoàn thành
-                </span>
-              ) : isReviewMode &&
-                reviewSession?.answeredQuestions === totalQuestions ? (
+              {isReviewMode && currentPosition >= totalQuestions ? (
                 <button
                   type="button"
-                  disabled={finishReviewMutation.isPending || reviewCursorMutation.isPending}
-                  onClick={finishReview}
-                  className="inline-flex h-10 min-w-[118px] items-center justify-center gap-2 rounded-[9px] bg-[#0758d9] px-4 text-[13.5px] font-semibold text-white transition hover:bg-[#064fc3] disabled:pointer-events-none disabled:opacity-40"
+                  onClick={resetReview}
+                  className="inline-flex h-10 min-w-[118px] items-center justify-center gap-2 rounded-[9px] bg-[#0758d9] px-4 text-[13.5px] font-semibold text-white transition hover:bg-[#064fc3]"
                 >
-                  Hoàn tất lượt ôn
-                  <Check className="size-4" />
+                  <RotateCcw className="size-4" />
+                  Ôn lại từ đầu
                 </button>
               ) : (
                 <button
                   type="button"
-                  disabled={
-                    currentPosition >= totalQuestions ||
-                    (isReviewMode && (reviewAnswerMutation.isPending || reviewCursorMutation.isPending))
-                  }
+                  disabled={currentPosition >= totalQuestions}
                   onClick={() => goToPosition(currentPosition + 1)}
                   className="inline-flex h-10 min-w-[118px] items-center justify-center gap-2 rounded-[9px] bg-[#0758d9] px-4 text-[13.5px] font-semibold text-white transition hover:bg-[#064fc3] disabled:pointer-events-none disabled:opacity-40"
                 >
