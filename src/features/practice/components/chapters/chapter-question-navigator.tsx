@@ -100,12 +100,12 @@ export function ChapterQuestionNavigator({
           </h2>
 
           <p className="mt-2 text-[12.5px] font-medium text-[#475467]">
-            {learnedCount}
+            {isReviewMode ? totalQuestions : learnedCount}
             {" / "}
             {totalQuestions}
             {" "}
             {isReviewMode
-              ? "câu đã ôn"
+              ? "câu đã hoàn thành"
               : "câu đã học"}
           </p>
         </div>
