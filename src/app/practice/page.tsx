@@ -11,6 +11,7 @@ import {
   ArrowRight,
   ArrowUp,
   Ban,
+  Bookmark,
   BookOpen,
   Clock3,
   FileQuestion,
@@ -31,6 +32,7 @@ import type {
   ExamSessionResponse,
 } from "@/features/practice/practice-service";
 import { useCriticalOverview } from "@/features/practice/use-critical-overview";
+import { useBookmarkedQuestionsOverview } from "@/features/practice/use-bookmarked-questions";
 import { usePresetExamSets } from "@/features/practice/use-preset-exams";
 import {
   practiceKeys,
@@ -367,6 +369,11 @@ function PracticeHub({
     });
   }
 
+  const bookmarksQuery =
+    useBookmarkedQuestionsOverview(
+      licenseCode
+    );
+
   const presetCounts =
     useMemo(
       () =>
@@ -420,6 +427,11 @@ function PracticeHub({
   const wrongQuestionCount =
     wrongQuery.data
       ?.totalWrongQuestions ??
+    0;
+
+  const bookmarkedQuestionCount =
+    bookmarksQuery.data
+      ?.totalBookmarkedQuestions ??
     0;
 
   const criticalProgress =
@@ -728,7 +740,7 @@ function PracticeHub({
           title="Ôn tập"
           accent="#5c50e6"
         >
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             <CompactFeatureCard
               icon={
                 <BookOpen className="size-[20px]" />
@@ -767,6 +779,25 @@ function PracticeHub({
               }
               href="/practice/wrong"
               action="Ôn lại"
+            />
+
+            <CompactFeatureCard
+              icon={
+                <Bookmark className="size-[20px]" />
+              }
+              title="Câu đã đánh dấu"
+              description="Xem lại và ôn tập những câu hỏi bạn đã lưu."
+              supportingText={
+                bookmarksQuery.isLoading
+                  ? "Đang tải dữ liệu..."
+                  : bookmarksQuery.isError
+                    ? "Không tải được dữ liệu"
+                    : bookmarkedQuestionCount > 0
+                      ? `${bookmarkedQuestionCount} câu đã lưu`
+                      : "Chưa có câu đã đánh dấu"
+              }
+              href="/practice/bookmarks"
+              action="Xem lại"
             />
 
             <CompactFeatureCard

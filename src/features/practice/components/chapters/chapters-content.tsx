@@ -1,6 +1,7 @@
 "use client";
 
-import { BookOpen, FileQuestion } from "lucide-react";
+import Link from "next/link";
+import { Bookmark, BookOpen, FileQuestion } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { learningStyles } from "@/features/simulations/components/learning-ui";
 
@@ -49,13 +50,23 @@ export function ChaptersContent({
 
   return (
     <div className="font-dts">
-      <div>
-        <h1 className={learningStyles.heading}>Ôn theo chương</h1>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className={learningStyles.heading}>Ôn theo chương</h1>
 
-        <p className={cn(learningStyles.body, "mt-2")}>
-          Học lần lượt từng nhóm kiến thức của hạng{" "}
-          <span className="font-semibold text-[#27364f]">{licenseClass}</span>.
-        </p>
+          <p className={cn(learningStyles.body, "mt-2")}>
+            Học lần lượt từng nhóm kiến thức của hạng{" "}
+            <span className="font-semibold text-[#27364f]">{licenseClass}</span>.
+          </p>
+        </div>
+
+        <Link
+          href="/practice/bookmarks"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[10px] border border-[#dce3f4] bg-white px-4 text-[13.5px] font-semibold text-[#27364f] transition hover:border-[#abc3ee] hover:text-[#0758d9]"
+        >
+          <Bookmark className="size-4 text-[#0758d9]" />
+          Xem câu đã đánh dấu
+        </Link>
       </div>
 
       <div className="mt-6">
