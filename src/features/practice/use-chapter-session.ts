@@ -367,6 +367,10 @@ export function useSetChapterBookmark() {
       void queryClient.invalidateQueries({
         queryKey,
       });
+
+      void queryClient.invalidateQueries({
+        queryKey: ["practice", "bookmarked-questions"],
+      });
     },
 
     onError: () => {
