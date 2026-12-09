@@ -431,23 +431,25 @@ export function ChapterSessionContent({
                 <ArrowLeft className="size-4" />
                 Câu trước
               </button>
-              <div className="min-w-[190px] text-center">
-                <p className="text-[12.5px] font-medium text-[#475467]">
-                  {isReviewMode ? "Đã ôn:" : "Đã học:"}{" "}
-                  <strong className="font-bold text-[#0758d9]">
-                    {learnedCount}
-                  </strong>{" "}
-                  / {totalQuestions} câu
-                </p>
-                <div className="mx-auto mt-2 h-1.5 w-[140px] overflow-hidden rounded-full bg-[#e7eaf4]">
-                  <div
-                    className="h-full rounded-full bg-[#0758d9] transition-[width]"
-                    style={{
-                      width: `${progressPercent}%`,
-                    }}
-                  />
+              {!isReviewMode && (
+                <div className="min-w-[190px] text-center">
+                  <p className="text-[12.5px] font-medium text-[#475467]">
+                    Đã học:{" "}
+                    <strong className="font-bold text-[#0758d9]">
+                      {learnedCount}
+                    </strong>{" "}
+                    / {totalQuestions} câu
+                  </p>
+                  <div className="mx-auto mt-2 h-1.5 w-[140px] overflow-hidden rounded-full bg-[#e7eaf4]">
+                    <div
+                      className="h-full rounded-full bg-[#0758d9] transition-[width]"
+                      style={{
+                        width: `${progressPercent}%`,
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
               {isReviewMode && currentPosition >= totalQuestions ? (
                 <button
                   type="button"
