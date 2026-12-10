@@ -220,11 +220,13 @@ export function ExamCenterState({
   message,
   busy = false,
   onRetry,
+  retryLabel = "Kiểm tra và thử lại",
 }: {
   title: string;
   message: string;
   busy?: boolean;
   onRetry?: () => void;
+  retryLabel?: string;
 }) {
   return (
     <section
@@ -255,7 +257,7 @@ export function ExamCenterState({
           className={cn(learningStyles.primary, styles.centerRetry)}
           onClick={onRetry}
         >
-          Kiểm tra và thử lại
+          {retryLabel}
         </button>
       )}
     </section>

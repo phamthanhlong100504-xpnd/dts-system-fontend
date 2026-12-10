@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import {
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   CircleAlert,
@@ -164,10 +165,24 @@ export function SimulationExamSessionView({
   const [exit, setExit] = useState(exitInitiallyOpen),
     [cancelBusy, setCancelBusy] = useState(false),
     [cancelError, setCancelError] = useState<string | null>(null),
-    [quietIntroKey, setQuietIntroKey] = useState<string | null>(null);
+    [quietIntroKey, setQuietIntroKey] = useState<string | null>(null),
+    [advanceBusy, setAdvanceBusy] = useState(false);
   const d = state.status === "ready" ? state.data : null,
     s = d?.session;
   const introKey = s ? `${s.sessionId}:${s.currentPosition}` : null;
+  const isLastScenario = s ? s.currentPosition === s.policy.totalScenarios : false;
+  const canAdvance = Boolean(
+    s &&
+      d?.playback &&
+      onAdvance &&
+      s.responseRecorded &&
+      d.shortcuts?.next &&
+      d.phase !== "response-pending" &&
+      !d.busy &&
+      !exit &&
+      !cancelBusy &&
+      !advanceBusy,
+  );
   const finalizing =
     s?.status === "READY_TO_SUBMIT" || s?.status === "COMPLETED";
   const phase = d?.phase;
@@ -272,6 +287,9 @@ export function SimulationExamSessionView({
                 }
                 busy={phase !== "submission-error"}
                 onRetry={phase === "submission-error" ? onRetry : undefined}
+                retryLabel={
+                  phase === "submission-error" ? "Nộp lại bài thi" : undefined
+                }
               />
             ) : (
               <SimulationExamPlayer
@@ -333,7 +351,9 @@ export function SimulationExamSessionView({
                     {[
                       "Quan sát video tình huống hiện tại.",
                       "Nhấn Space hoặc bấm nút khi phát hiện nguy hiểm.",
-                      "Sau khi phản ứng được xác nhận, bấm Tiếp theo hoặc xem hết video để chuyển tình huống.",
+                      isLastScenario
+                        ? "Sau khi phản ứng được xác nhận, bấm Nộp bài thi hoặc xem hết video để hoàn thành bài thi."
+                        : "Sau khi phản ứng được xác nhận, bấm Tiếp theo hoặc xem hết video để chuyển tình huống.",
                     ].map((t, i) => (
                       <li
                         className={cn(examBody, "flex items-start gap-3")}
@@ -408,7 +428,9 @@ export function SimulationExamSessionView({
                           ? "Phản ứng đã được lưu. Bạn có thể chuyển tiếp khi nút Tiếp theo sẵn sàng, hoặc tải lại video."
                           : phase === "ready"
                             ? "Phản ứng đã lưu được giữ nguyên khi tải lại. Bạn không cần ghi nhận lần nữa."
-                            : "Đã ghi nhận phản ứng. Có thể bấm Tiếp theo khi được xác nhận."
+                            : isLastScenario
+                              ? "Đã ghi nhận phản ứng cuối cùng. Bấm Nộp bài thi hoặc chờ hết video để tổng kết kết quả."
+                              : "Đã ghi nhận phản ứng. Có thể bấm Tiếp theo khi được xác nhận."
                         : phase === "video-error"
                           ? "Chưa ghi nhận phản ứng. Tải lại video để tiếp tục tình huống này."
                           : phase === "response-pending"
@@ -470,6 +492,40 @@ export function SimulationExamSessionView({
                         </ExamBadge>
                       </div>
                     </div>
+                    {s.responseRecorded &&
+                      d.playback &&
+                      onAdvance &&
+                      (d.shortcuts?.next || advanceBusy) && (
+                        <button
+                          type="button"
+                          disabled={!canAdvance}
+                          onClick={async () => {
+                            if (!canAdvance || !s || !d.playback || !onAdvance)
+                              return;
+                            setAdvanceBusy(true);
+                            try {
+                              await onAdvance({
+                                position: s.currentPosition,
+                                playbackEventId: d.playback.playbackEventId,
+                              });
+                            } catch {
+                              /* Lỗi được xử lý qua phase/notice của controller. */
+                            } finally {
+                              setAdvanceBusy(false);
+                            }
+                          }}
+                          className={cn(learningStyles.primary, "mt-4 w-full")}
+                        >
+                          {advanceBusy ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : isLastScenario ? (
+                            <CheckCircle2 className="size-4" />
+                          ) : (
+                            <ArrowRight className="size-4" />
+                          )}
+                          {isLastScenario ? "Nộp bài thi" : "Tình huống tiếp theo"}
+                        </button>
+                      )}
                   </>
                 )}
               </section>
