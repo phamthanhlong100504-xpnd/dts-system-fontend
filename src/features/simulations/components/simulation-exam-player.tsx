@@ -784,10 +784,13 @@ export function SimulationExamPlayer({
               nextDisabled={
                 !recorded || !shortcuts.next || phase === "response-pending"
               }
+              nextLabel={position === total ? "Nộp bài thi" : "Tiếp theo"}
               nextTitle={
                 !recorded
                   ? "Nhấn Phát hiện nguy hiểm và đợi xác nhận để chuyển tiếp."
-                  : "Chốt điểm phản ứng đã lưu và chuyển tình huống."
+                  : position === total
+                    ? "Chốt điểm phản ứng cuối và nộp bài thi."
+                    : "Chốt điểm phản ứng đã lưu và chuyển tình huống."
               }
               disabled={blocked}
             />

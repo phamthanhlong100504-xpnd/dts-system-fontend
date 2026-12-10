@@ -12,6 +12,7 @@ export function SimulationVideoShortcuts({
   nextDisabled = false,
   skipTitle,
   nextTitle,
+  nextLabel = "Tiếp theo",
   singleAction = false,
 }: {
   mediaKey: string;
@@ -22,6 +23,7 @@ export function SimulationVideoShortcuts({
   nextDisabled?: boolean;
   skipTitle?: string;
   nextTitle?: string;
+  nextLabel?: string;
   singleAction?: boolean;
 }) {
   const [skipUsed, setSkipUsed] = useState<Record<string, boolean>>({});
@@ -89,7 +91,7 @@ export function SimulationVideoShortcuts({
           title={nextTitle}
           onClick={() => void next()}
         >
-          <span>Tiếp theo</span>
+          <span>{nextLabel}</span>
           <ArrowRight className="size-4" aria-hidden="true" />
         </button>
       )}
