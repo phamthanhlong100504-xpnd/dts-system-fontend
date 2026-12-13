@@ -11,6 +11,7 @@ import {
   VideoOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/lib/api/envelope";
 import {
   SimulationVideoShortcuts,
   skipReadOnlyVideo,
@@ -74,6 +75,7 @@ export function SimulationVideoPlayer({
   );
   const replayKey = `${model.attemptId ?? model.scenario.id}:${model.scenario.id}`;
   const [mediaFault, setMediaFault] = useState(false),
+    [startError, setStartError] = useState<string | null>(null),
     [starting, setStarting] = useState(false),
     [sending, setSending] = useState(false),
     [localError, setLocalError] = useState<string | null>(null),
@@ -81,14 +83,14 @@ export function SimulationVideoPlayer({
   const phase = model.phase,
     completed = phase === "completed";
   const failed =
-    mediaFault || phase === "video-error" || !!model.replayUnavailable;
+    mediaFault || !!startError || phase === "video-error" || !!model.replayUnavailable;
   const active = (phase === "playing" || phase === "recorded") && !failed;
+  // A brief stall keeps the last displayed frame available for a reaction.
   const canRespond =
     phase === "playing" &&
     !model.readOnly &&
     !model.responseRecorded &&
     !starting &&
-    !buffering &&
     !paused &&
     !failed &&
     !!actions.respond;
@@ -250,8 +252,8 @@ export function SimulationVideoPlayer({
       !retrying &&
       (fault.current ||
         shortcutTransition.current ||
-        waiting.current ||
         !state.canRespond ||
+        !hasPlayed.current ||
         element.ended ||
         element.paused ||
         element.seeking)
@@ -330,12 +332,13 @@ export function SimulationVideoPlayer({
     return () => window.removeEventListener("keydown", onKey);
     // respond uses the latest model/handlers and synchronous locks via refs.
   });
-  async function start() {
+  async function start(retried = false) {
     const { model, actions } = latest.current;
     const isNewAttempt = seenAttempt.current !== model.attemptId;
-    if (starting || !actions.start || (failed && !isNewAttempt)) return;
+    if ((!retried && starting) || !actions.start || (failed && !isNewAttempt)) return;
     setStarting(true);
     setLocalError(null);
+    let startAcknowledged = false;
     try {
       if (isNewAttempt) {
         fault.current = false;
@@ -367,13 +370,15 @@ export function SimulationVideoPlayer({
           element.addEventListener("loadedmetadata", loaded, { once: true });
           element.addEventListener("error", error, { once: true });
         });
-      if (
-        !Number.isFinite(element.duration) ||
-        Math.abs(element.duration * 1000 - model.scenario.durationMs) > 2500
-      )
-        throw new Error("Thời lượng video không khớp backend.");
+      if (!Number.isFinite(element.duration))
+        throw new Error("Không đọc được thời lượng video.");
+      if (Math.abs(element.duration * 1000 - model.scenario.durationMs) > 2500)
+        throw new Error(
+          `Video dài ${element.duration.toFixed(2)} giây, còn tình huống được cấu hình ${(model.scenario.durationMs / 1000).toFixed(2)} giây. Cần kiểm tra video và thời lượng đã cấu hình.`,
+        );
       const resume = latest.current.model.resumeAtMs ?? 0;
-      element.currentTime = resume / 1000;
+      if (element.currentTime !== resume / 1000)
+        element.currentTime = resume / 1000;
       if (element.seeking)
         await new Promise<void>((resolve, reject) => {
           const timer = window.setTimeout(() => {
@@ -389,6 +394,7 @@ export function SimulationVideoPlayer({
       if (!alive.current || Math.abs(element.currentTime * 1000 - resume) > 2)
         throw Error("Chưa xác nhận đúng checkpoint video.");
       await actions.start(Math.floor(element.currentTime * 1000));
+      startAcknowledged = true;
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => resolve()),
       );
@@ -396,12 +402,25 @@ export function SimulationVideoPlayer({
         return;
       seenAttempt.current = latest.current.model.attemptId;
       await video.current?.play();
-    } catch {
+    } catch (error) {
       if (!alive.current) return;
+      if (
+        !retried &&
+        error instanceof ApiError &&
+        error.errorCode === "SIMULATION_PLAYBACK_REQUIRED" &&
+        await retryVideo()
+      ) {
+        await start(true);
+        return;
+      }
       shortcutTransition.current = false;
       skipRequest.current = null;
-      await interrupt("PAUSED");
-      setLocalError("Chưa thể bắt đầu phát video. Vui lòng thử lại.");
+      if (startAcknowledged) await interrupt("PAUSED");
+      setStartError(
+        error instanceof Error && !(error instanceof ApiError)
+          ? error.message
+          : "Máy chủ chưa xác nhận bắt đầu lượt luyện. Vui lòng thử lại.",
+      );
     } finally {
       setStarting(false);
     }
@@ -524,7 +543,7 @@ export function SimulationVideoPlayer({
     }
   }
   async function retryVideo() {
-    if (!actions.renewPlayback) return;
+    if (!actions.renewPlayback) return false;
     setLocalError(null);
     try {
       if (interrupting.current) await interrupting.current;
@@ -548,12 +567,15 @@ export function SimulationVideoPlayer({
       hasPlayed.current = false;
       endLock.current = false;
       setMediaFault(false);
+      setStartError(null);
       onPlaybackRecovered?.();
       video.current?.load();
+      return true;
     } catch {
       setLocalError(
         "Không thể tải lại video. Lượt luyện chưa được tính hoàn thành.",
       );
+      return false;
     }
   }
   return (
@@ -801,11 +823,13 @@ export function SimulationVideoPlayer({
           {failed ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#101522] px-6 text-center">
               <VideoOff className="size-9 text-[#98a2b3]" aria-hidden="true" />
-              <h2 className="text-[18px] font-bold">Không thể tải video</h2>
+              <h2 className="text-[18px] font-bold">
+                {startError ? "Chưa thể bắt đầu lượt luyện" : "Không thể tải video"}
+              </h2>
               <p className="max-w-sm text-[15.5px] leading-5 text-[#b4bdcc]">
-                {completed
+                {startError ?? (completed
                   ? "Kiểm tra kết nối hoặc tải lại video xem lại. Kết quả đã lưu được giữ nguyên."
-                  : "Kiểm tra kết nối hoặc tải lại video để tiếp tục lượt luyện."}
+                  : "Kiểm tra kết nối hoặc tải lại video để tiếp tục lượt luyện.")}
               </p>
               <button
                 type="button"
