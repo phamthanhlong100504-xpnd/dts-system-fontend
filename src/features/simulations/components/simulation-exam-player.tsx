@@ -499,7 +499,7 @@ export function SimulationExamPlayer({
       if (
         e.target instanceof HTMLElement &&
         e.target.closest(
-          'button,a,input,textarea,select,video,[contenteditable="true"],summary',
+          'input,textarea,select,[contenteditable="true"],summary',
         )
       )
         return;

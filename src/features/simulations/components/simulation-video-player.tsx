@@ -60,6 +60,7 @@ export function SimulationVideoPlayer({
   } | null>(null);
   const pendingResponse = useRef<Promise<void> | null>(null);
   const interrupting = useRef<Promise<void> | null>(null);
+  const bufferTimer = useRef<number | null>(null);
   const lastHeartbeat = useRef(0);
   const heartbeatPending = useRef(false);
   const replayPosition = useRef(0);
@@ -179,6 +180,10 @@ export function SimulationVideoPlayer({
     document.addEventListener("visibilitychange", hidden);
     return () => {
       window.clearInterval(tick);
+      if (bufferTimer.current !== null) {
+        window.clearTimeout(bufferTimer.current);
+        bufferTimer.current = null;
+      }
       window.removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", hidden);
       elementAtMount?.pause();
@@ -210,10 +215,14 @@ export function SimulationVideoPlayer({
       const element = video.current;
       if (!element?.ended || !Number.isFinite(element.currentTime))
         throw new Error("Video chưa kết thúc.");
-      const finalMs = Math.min(
+      const measuredMs = Math.min(
         Math.floor(element.currentTime * 1000),
         state.model.scenario.durationMs,
       );
+      const finalMs =
+        state.model.scenario.durationMs - measuredMs <= 2500
+          ? state.model.scenario.durationMs
+          : measuredMs;
       await state.actions.complete(finalMs);
     } catch {
       endLock.current = false;
@@ -305,7 +314,7 @@ export function SimulationVideoPlayer({
       if (
         target instanceof HTMLElement &&
         target.closest(
-          'input,textarea,select,button,a,video,[contenteditable="true"],summary,[role="dialog"]',
+          'input,textarea,select,[contenteditable="true"],summary,[role="dialog"]',
         )
       )
         return;
@@ -607,6 +616,10 @@ export function SimulationVideoPlayer({
                 }
                 lastHeartbeat.current = Date.now();
                 waiting.current = false;
+                if (bufferTimer.current !== null) {
+                  window.clearTimeout(bufferTimer.current);
+                  bufferTimer.current = null;
+                }
                 setPaused(false);
                 setBuffering(false);
               }}
@@ -642,12 +655,28 @@ export function SimulationVideoPlayer({
                 if (
                   hasPlayed.current &&
                   !completed &&
-                  !shortcutTransition.current
-                )
-                  void interrupt("NETWORK");
+                  !shortcutTransition.current &&
+                  bufferTimer.current === null
+                ) {
+                  const nonce = latest.current.model.playbackEventId;
+                  bufferTimer.current = window.setTimeout(() => {
+                    bufferTimer.current = null;
+                    if (
+                      waiting.current &&
+                      !fault.current &&
+                      latest.current.model.playbackEventId === nonce
+                    ) {
+                      void interrupt("NETWORK");
+                    }
+                  }, 8000);
+                }
               }}
               onCanPlay={() => {
                 waiting.current = false;
+                if (bufferTimer.current !== null) {
+                  window.clearTimeout(bufferTimer.current);
+                  bufferTimer.current = null;
+                }
                 setBuffering(false);
               }}
               onLoadStart={() => setReplayMetadata(false)}
@@ -674,6 +703,18 @@ export function SimulationVideoPlayer({
                 if (completed) replayPosition.current = measured;
               }}
               onError={() => {
+                if (bufferTimer.current !== null) {
+                  window.clearTimeout(bufferTimer.current);
+                  bufferTimer.current = null;
+                }
+                const code = video.current?.error?.code;
+                setLocalError(
+                  code === 3
+                    ? "Trình duyệt không giải mã được video này. Cần kiểm tra lại file video."
+                    : code === 4
+                      ? "Nguồn video không khả dụng hoặc không hỗ trợ trên trình duyệt."
+                      : "Chưa tải được dữ liệu video. Kiểm tra kết nối và thử tải lại.",
+                );
                 fault.current = true;
                 setMediaFault(true);
                 onPlaybackFault?.();
@@ -681,6 +722,10 @@ export function SimulationVideoPlayer({
                 setBuffering(false);
               }}
               onEnded={() => {
+                if (bufferTimer.current !== null) {
+                  window.clearTimeout(bufferTimer.current);
+                  bufferTimer.current = null;
+                }
                 setPaused(true);
                 if (!completed && !fault.current) void finish();
               }}

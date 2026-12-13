@@ -104,6 +104,7 @@ export function MediaImage({
     useState<LoadedMedia | null>(
       null
     );
+  const [failedUrl, setFailedUrl] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!mediaId) {
@@ -192,9 +193,10 @@ export function MediaImage({
 
   const error =
     Boolean(
-      mediaId &&
+      (mediaId &&
         matchesCurrentMedia &&
-        loadedMedia?.error
+        loadedMedia?.error) ||
+        (url && failedUrl === url)
     );
 
   if (loading) {
@@ -228,6 +230,7 @@ export function MediaImage({
       src={url}
       alt={alt}
       className={className}
+      onError={() => setFailedUrl(url)}
     />
   );
 }
