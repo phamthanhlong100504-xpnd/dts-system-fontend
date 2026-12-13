@@ -664,7 +664,8 @@ export function createSimulationHttpSource(
           if (
             !(error instanceof ApiError) ||
             !error.status ||
-            error.status >= 500
+            error.status >= 500 ||
+            error.status === 409
           ) {
             const reconciled = await attempt(
               scope,
