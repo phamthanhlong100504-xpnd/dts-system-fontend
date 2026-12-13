@@ -17,15 +17,25 @@ window.setInterval=cb=>{ticks.set(++tickId,cb);return tickId;};
 window.clearInterval=id=>ticks.delete(id);
 const React=require('react');const {act}=React;const {createRoot}=require('react-dom/client');
 const {SimulationVideoPlayer}=require('../src/features/simulations/components/simulation-video-player.tsx');
+const { ApiError } = require('../src/lib/api/envelope.ts');
 let clock=10000;const originalNow=Date.now;Date.now=()=>clock;
 after(()=>{Date.now=originalNow;dom.window.close();});
 function baseModel(extra={}) {return {scope:{userId:'u',licenseClass:'B',bankVersion:'v'},scenario:{id:'s',number:1,title:'Backend',chapterId:'1',chapterNumber:1,chapterName:'Backend',positionLabel:'1',durationMs:27000,isBookmarked:false},phase:'ready',attemptId:'a',playbackEventId:'p',videoUrl:'https://test.invalid/video',posterUrl:null,resumeAtMs:0,responseRecorded:false,firstResponseMs:null,result:null,policy:{allowPause:false,allowSeek:false,allowFullscreen:true,allowHintsWhilePlaying:false,heartbeatIntervalMs:3000},hintPreview:null,previousScenarioId:null,nextScenarioId:null,...extra};}
-async function setup(extra={}, failResponse=false) {
+async function setup(extra={}, failResponse=false, startError) {
  const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
  let model=baseModel(extra);const calls=[];let media;
  const render=()=>root.render(React.createElement(SimulationVideoPlayer,{model,actions}));
  const actions={
-  start:async ms=>{calls.push(['start',ms]);model={...model,phase:model.responseRecorded?'recorded':'playing'};render();},
+  start: async ms => {
+    calls.push(['start', ms]);
+    if (startError) {
+      const error = startError;
+      startError = undefined;
+      throw error;
+    }
+    model = { ...model, phase: model.responseRecorded ? 'recorded' : 'playing' };
+    render();
+  },
   respond:async(ms,id)=>{calls.push(['response',ms,id]);if(failResponse){failResponse=false;throw Error('lost ACK');}model={...model,phase:'recorded',responseRecorded:true,firstResponseMs:ms};render();},
   complete:async ms=>{calls.push(['complete',ms]);model={...model,phase:'completed'};render();},
   heartbeat:async ms=>calls.push(['heartbeat',ms]),
@@ -44,6 +54,25 @@ async function setup(extra={}, failResponse=false) {
  return {host,media,calls,fire,click,async start(){await click('Phát video tình huống');for(let i=0;i<30&&media.paused;i++)await act(async()=>{await new Promise(r=>setTimeout(r,2));});assert.equal(media.paused,false,'actual playing event must precede test media events');},async close(){await act(async()=>root.unmount());host.remove();}};
 }
 test('start seeks to server checkpoint and submits actual currentTime, not zero',async()=>{const h=await setup({resumeAtMs:8000});try{await h.start();assert.deepEqual(h.calls[0],['start',8000]);assert.equal(h.media.currentTime,8);}finally{await h.close();}});
+test('start renews an expired server playback grant and retries once', async () => {
+  const h = await setup({}, false, new ApiError('Grant expired', 409, 'SIMULATION_PLAYBACK_REQUIRED'));
+  try {
+    await h.start();
+    assert.deepEqual(h.calls, [['start', 0], ['renew'], ['start', 0]]);
+  } finally {
+    await h.close();
+  }
+});
+test('start reports a duration mismatch before changing the attempt', async () => {
+  const h = await setup({ scenario: { ...baseModel().scenario, durationMs: 31000 } });
+  try {
+    await h.click('Phát video tình huống');
+    assert.match(h.host.textContent, /Video dài 27\.00 giây.*31\.00 giây/);
+    assert.deepEqual(h.calls, []);
+  } finally {
+    await h.close();
+  }
+});
 test('first response and retry preserve identical id and media time after clock moves',async()=>{const h=await setup({},true);try{await h.start();await h.fire('timeupdate',17.432);await h.click('Phát hiện nguy hiểm');await h.fire('timeupdate',21);await h.click('Thử gửi lại phản ứng');const r=h.calls.filter(c=>c[0]==='response');assert.equal(r.length,2);assert.deepEqual(r[0],r[1]);assert.equal(r[0][1],17432);}finally{await h.close();}});
 test('Space repeat/control targets do not send duplicate first reaction',async()=>{const h=await setup();try{await h.start();await h.fire('timeupdate',17.1);const input=document.createElement('input');h.host.appendChild(input);await act(async()=>{input.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',repeat:true}));});assert.equal(h.calls.filter(c=>c[0]==='response').length,0);await act(async()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'})));assert.equal(h.calls.filter(c=>c[0]==='response').length,1);}finally{await h.close();}});
 test('open modal prevents Space reaction',async()=>{const h=await setup();const modal=document.createElement('div');modal.setAttribute('role','dialog');modal.setAttribute('data-state','open');try{await h.start();document.body.appendChild(modal);await act(async()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'})));assert.equal(h.calls.filter(c=>c[0]==='response').length,0);}finally{modal.remove();await h.close();}});

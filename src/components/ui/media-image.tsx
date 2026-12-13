@@ -42,9 +42,13 @@ function resolveSource(
     };
   }
 
-  if (QUESTION_MEDIA_MAP[src]) {
+  const mappedUrl = QUESTION_MEDIA_MAP[src];
+  const legacyUrl = mappedUrl ?? src;
+  if (mappedUrl || legacyUrl === "/question-images/q362.png") {
     return {
-      directUrl: QUESTION_MEDIA_MAP[src],
+      directUrl: legacyUrl === "/question-images/q362.png"
+        ? "/question-images/q362-pair.png"
+        : legacyUrl,
       mediaId: undefined,
     };
   }
