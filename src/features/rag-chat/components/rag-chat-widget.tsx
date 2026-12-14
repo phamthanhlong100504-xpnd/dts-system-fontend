@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuthStore, isAuthenticatedSelector, useHasHydrated } from "@/stores/auth-store";
 import { usesAdminHeaderChat } from "@/features/admin/foundation/admin-navigation";
 import { useRAGStore } from "../rag-store";
-import { useRAGChat } from "../use-rag-chat";
+import { shouldShowQuestionDetail, useRAGChat } from "../use-rag-chat";
 import { AiInstructorLauncher } from "./ai-instructor-launcher";
 import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
@@ -216,8 +216,9 @@ export function RAGChatWidget() {
 
           {/* Vùng tin nhắn (Scrollable Messages Area) */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#f8fafc]">
-            {messages.map((msg) => {
+            {messages.map((msg, index) => {
               const isUser = msg.role === "user";
+              const showQuestionCard = shouldShowQuestionDetail(messages, index);
 
               return (
                 <div
@@ -237,8 +238,8 @@ export function RAGChatWidget() {
                       </p>
                     ) : (
                       <>
-                        {/* Thẻ câu hỏi nếu có */}
-                        {msg.questionDetail && (
+                        {/* Thẻ câu hỏi (chỉ hiện lần đầu cho mỗi câu hỏi, tránh lặp khi hỏi bồi) */}
+                        {showQuestionCard && msg.questionDetail && (
                           <QuestionDetailCard detail={msg.questionDetail} />
                         )}
 

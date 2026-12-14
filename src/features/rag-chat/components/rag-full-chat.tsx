@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useRAGChat } from "../use-rag-chat";
+import { shouldShowQuestionDetail, useRAGChat } from "../use-rag-chat";
 import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
 import { QuestionDetailCard } from "./question-detail-card";
@@ -237,8 +237,9 @@ export function RAGFullChat() {
 
           {/* Vùng tin nhắn */}
           <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-[#fbfcfe]">
-            {messages.map((msg) => {
+            {messages.map((msg, index) => {
               const isUser = msg.role === "user";
+              const showQuestionCard = shouldShowQuestionDetail(messages, index);
 
               return (
                 <div
@@ -258,7 +259,7 @@ export function RAGFullChat() {
                       </p>
                     ) : (
                       <>
-                        {msg.questionDetail && (
+                        {showQuestionCard && msg.questionDetail && (
                           <QuestionDetailCard detail={msg.questionDetail} />
                         )}
 

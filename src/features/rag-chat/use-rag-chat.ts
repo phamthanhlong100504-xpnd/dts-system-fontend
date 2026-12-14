@@ -27,6 +27,18 @@ export const ragKeys = {
   history: () => [...ragKeys.all, "history"] as const,
 };
 
+export function shouldShowQuestionDetail(messages: ChatMessage[], index: number): boolean {
+  const currentDetail = messages[index]?.questionDetail;
+  if (!currentDetail) return false;
+  for (let i = index - 1; i >= 0; i--) {
+    const prevDetail = messages[i]?.questionDetail;
+    if (prevDetail) {
+      return prevDetail.questionId !== currentDetail.questionId;
+    }
+  }
+  return true;
+}
+
 const INITIAL_MESSAGE: ChatMessage = {
   id: "welcome-msg",
   role: "assistant",
