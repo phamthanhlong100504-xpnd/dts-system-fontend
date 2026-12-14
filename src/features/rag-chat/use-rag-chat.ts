@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import {
 } from "./rag-service";
 import type {
   ChatMessage,
+  ChatTurnItem,
   RAGChatHistoryItem,
   RAGContextType,
   RAGQuotaResponse,
@@ -44,6 +45,10 @@ export function useRAGChat() {
   const selectedLicense = useLicenseStore((state) => state.selectedLicense) || "B";
 
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
 
@@ -85,6 +90,21 @@ export function useRAGChat() {
         timestamp: new Date().toISOString(),
       };
 
+      const recentHistory: ChatTurnItem[] = messagesRef.current
+        .filter(
+          (m) =>
+            m.id !== "welcome-msg" &&
+            !m.id.startsWith("err-") &&
+            !m.error &&
+            (m.role === "user" || m.role === "assistant") &&
+            m.content.trim().length > 0
+        )
+        .slice(-6)
+        .map((m) => ({
+          role: m.role,
+          content: m.content.trim().slice(0, m.role === "assistant" ? 600 : 500),
+        }));
+
       setSelectedHistoryId(null);
       setMessages((prev) => [...prev, newMsg]);
       setIsLoading(true);
@@ -99,6 +119,7 @@ export function useRAGChat() {
               ? activeSelectedAnswer
               : undefined,
           licenseClass: selectedLicense,
+          conversationHistory: recentHistory.length > 0 ? recentHistory : undefined,
         });
 
         const assistantMsg: ChatMessage = {
@@ -110,6 +131,8 @@ export function useRAGChat() {
           questionDetail: response.questionDetail,
           suggestedActions: response.suggestedActions,
           isFallback: response.isFallback,
+          provider: response.provider,
+          modelUsed: response.modelUsed,
         };
 
         setMessages((prev) => [...prev, assistantMsg]);

@@ -3,12 +3,18 @@ export type RAGContextType =
   | "THEORY_QUESTION"
   | "SIMULATION_SCENARIO";
 
+export interface ChatTurnItem {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface RAGChatRequest {
   message: string;
   contextType?: RAGContextType;
   contextRefId?: string;
   selectedAnswer?: string;
   licenseClass?: string;
+  conversationHistory?: ChatTurnItem[];
 }
 
 export interface LegalSourceItem {
@@ -52,6 +58,8 @@ export interface RAGChatResponse {
   fallback?: boolean;
   suggestedActions: string[];
   questionDetail?: QuestionDetailItem;
+  provider?: string;
+  modelUsed?: string;
 }
 
 export interface RAGChatHistoryItem {
@@ -81,5 +89,7 @@ export interface ChatMessage {
   questionDetail?: QuestionDetailItem;
   suggestedActions?: string[];
   isFallback?: boolean;
+  provider?: string;
+  modelUsed?: string;
   error?: string;
 }

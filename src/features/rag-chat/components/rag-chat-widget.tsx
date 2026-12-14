@@ -270,12 +270,23 @@ export function RAGChatWidget() {
                     </div>
                   )}
 
-                  <span className="text-[10px] text-slate-400 mt-1 px-1">
-                    {new Date(msg.timestamp).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
+                  <div className="flex items-center gap-1.5 mt-1 px-1">
+                    <span className="text-[10px] text-slate-400">
+                      {new Date(msg.timestamp).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                    {!isUser && msg.provider && (
+                      <span
+                        title={msg.modelUsed ? `Model: ${msg.modelUsed}` : undefined}
+                        className="text-[9.5px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200/80"
+                      >
+                        {msg.provider}
+                        {msg.modelUsed ? ` · ${msg.modelUsed}` : ""}
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}
