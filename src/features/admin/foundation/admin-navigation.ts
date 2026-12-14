@@ -43,7 +43,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavGroup[] = [
   {
     id: "operations", label: "Vận hành", items: [
       { id: "media", label: "Thư viện tài nguyên", href: "/admin/media", icon: "media", resource: "media", implemented: true },
-      { id: "content-releases", readiness: "awaiting-data", label: "Phát hành & Đồng bộ", href: "/admin/content-releases", icon: "releases", resource: "content-releases", implemented: true },
       { id: "reports", readiness: "awaiting-data", label: "Báo cáo", href: "/admin/reports", icon: "reports", resource: "reports", implemented: true },
       { id: "ai-usage", label: "Quản lý AI người dùng", href: "/admin/ai-usage", icon: "bot", resource: "ai-usage", implemented: true },
     ]
