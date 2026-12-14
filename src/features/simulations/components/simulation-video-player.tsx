@@ -53,6 +53,7 @@ export function SimulationVideoPlayer({
     endLock = useRef(false),
     fault = useRef(false),
     waiting = useRef(false);
+  const waitAtMs = useRef(0);
   const seenAttempt = useRef<string | null>(null),
     responseConfirmed = useRef(false);
   const firstSubmission = useRef<{
@@ -473,7 +474,6 @@ export function SimulationVideoPlayer({
         next.phase !== "ready"
       )
         throw Error("Chưa xác nhận checkpoint mới.");
-      video.current?.load();
       await start();
       return true;
     } catch (error) {
@@ -606,7 +606,7 @@ export function SimulationVideoPlayer({
                 layout === "lesson" && styles.video,
               )}
               playsInline
-              preload="metadata"
+              preload="auto"
               controls={completed}
               controlsList={
                 model.policy.allowFullscreen ? undefined : "nofullscreen"
@@ -673,6 +673,9 @@ export function SimulationVideoPlayer({
               }}
               onWaiting={() => {
                 waiting.current = true;
+                waitAtMs.current = video.current
+                  ? video.current.currentTime * 1000
+                  : 0;
                 setBuffering(true);
                 if (
                   hasPlayed.current &&
@@ -720,8 +723,22 @@ export function SimulationVideoPlayer({
                 }
               }}
               onTimeUpdate={(e) => {
-                const measured = e.currentTarget.currentTime * 1000;
+                const el = e.currentTarget;
+                const measured = el.currentTime * 1000;
                 setTime(measured);
+                if (
+                  waiting.current &&
+                  !el.paused &&
+                  el.readyState >= 3 &&
+                  measured > waitAtMs.current
+                ) {
+                  waiting.current = false;
+                  if (bufferTimer.current !== null) {
+                    window.clearTimeout(bufferTimer.current);
+                    bufferTimer.current = null;
+                  }
+                  setBuffering(false);
+                }
                 if (completed) replayPosition.current = measured;
               }}
               onError={() => {
