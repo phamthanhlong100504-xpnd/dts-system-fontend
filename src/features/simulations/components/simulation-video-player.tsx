@@ -22,6 +22,7 @@ import type {
   SimulationScenarioPage,
 } from "../simulation-learning-types";
 import { mediaTime, learningStyles } from "./learning-ui";
+import { hasSimulationBuffer } from "../simulation-buffer-budget";
 import styles from "./simulation-practice-layout.module.css";
 export function SimulationVideoPlayer({
   model,
@@ -394,6 +395,34 @@ export function SimulationVideoPlayer({
         });
       if (!alive.current || Math.abs(element.currentTime * 1000 - resume) > 2)
         throw Error("Chưa xác nhận đúng checkpoint video.");
+      if (!hasSimulationBuffer(element, resume)) {
+        setBuffering(true);
+        await new Promise<void>((resolve, reject) => {
+          const timer = window.setTimeout(
+            () => done(new Error("Chưa tải đủ dữ liệu video để phát.")),
+            15000,
+          );
+          const checkBuffer = () => {
+            if (hasSimulationBuffer(element, resume)) done();
+          };
+          const fail = () => done(new Error("Không thể tải dữ liệu video."));
+          function done(reason?: Error) {
+            window.clearTimeout(timer);
+            element!.removeEventListener("canplay", checkBuffer);
+            element!.removeEventListener("canplaythrough", checkBuffer);
+            element!.removeEventListener("progress", checkBuffer);
+            element!.removeEventListener("error", fail);
+            if (reason) reject(reason);
+            else resolve();
+          }
+          element.addEventListener("canplay", checkBuffer);
+          element.addEventListener("canplaythrough", checkBuffer);
+          element.addEventListener("progress", checkBuffer);
+          element.addEventListener("error", fail, { once: true });
+        });
+      }
+      waiting.current = false;
+      setBuffering(false);
       await actions.start(Math.floor(element.currentTime * 1000));
       startAcknowledged = true;
       await new Promise<void>((resolve) =>
