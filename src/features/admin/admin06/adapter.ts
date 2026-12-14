@@ -108,7 +108,7 @@ async function monitor(who:string,signal?:AbortSignal):Promise<Monitoring>{
  if(content){const rs=rows(content.data.releases,'release sync');contentMetrics=[metric('release','Đợt phát hành trong sổ đồng bộ',rs.reduce((n,r)=>n+num(r.total,'release total'),0)),metric('error','Đợt có lỗi',rs.reduce((n,r)=>n+num(r.with_error,'release error'),0))];}
  if(progress){const s=object(progress.data.simulationStream,'progress sync');resultMetrics.push(metric('progressPending','Sự kiện Progress chưa áp dụng',s.pending),metric('progressWatermark','Watermark Progress',s.watermark));}
  if(media)mediaMetrics=[metric('notReady','Media chưa READY',media.data.notReadyCount)];
- item('content','Đồng bộ nội dung',[content],contentMetrics,[{label:'Phát hành & Đồng bộ',href:'/admin/content-releases'}]);
+ item('content','Đồng bộ nội dung',[content],contentMetrics,[]);
  item('results','Đồng bộ tiến độ',[progress],resultMetrics,[{label:'Báo cáo tổng hợp',href:'/admin/reports'}]);
  item('media','Trạng thái Media',[media],mediaMetrics,[{label:'Thư viện Media',href:'/admin/media'}]);
  const metaTimes=groups.map(x=>x.asOf).filter((x):x is string=>x!==null).sort();

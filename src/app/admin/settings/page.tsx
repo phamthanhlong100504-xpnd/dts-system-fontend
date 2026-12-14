@@ -1,14 +1,12 @@
 "use client";
 import Link from "next/link";
-import { Shield, Globe } from "lucide-react";
-import { ArrowUpRight } from "lucide-react";
+import { Shield, ArrowUpRight } from "lucide-react";
 import styles from "../admin-identity.module.css";
 import { AdminPageHeader } from "@/features/admin/foundation/components/admin-page-header";
 import { useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { canReadAdminPage } from "@/features/admin/foundation/admin-access";
 const sections = [
  { title:"Bảo mật và quyền truy cập",icon:Shield,description:"Quản lý tài khoản và phân quyền.",links:[["users","Người dùng","/admin/users"],["roles","Vai trò & Quyền","/admin/roles"]] },
- { title:"Phát hành nội dung",icon:Globe,description:"Theo dõi các đợt phát hành và đồng bộ nội dung.",links:[["content-releases","Phát hành & Đồng bộ","/admin/content-releases"]] },
 ];
 export default function AdminSettingsPage() {
   const { access } = useAdminAccess();
