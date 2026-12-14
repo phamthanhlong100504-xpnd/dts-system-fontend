@@ -289,9 +289,20 @@ export function RAGFullChat() {
                     </div>
                   )}
 
-                  <span className="text-[11px] text-slate-400 mt-1 px-1">
-                    {formatTimestamp(msg.timestamp)}
-                  </span>
+                  <div className="flex items-center gap-2 mt-1 px-1">
+                    <span className="text-[11px] text-slate-400">
+                      {formatTimestamp(msg.timestamp)}
+                    </span>
+                    {!isUser && msg.provider && (
+                      <span
+                        title={msg.modelUsed ? `Model: ${msg.modelUsed}` : undefined}
+                        className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80"
+                      >
+                        {msg.provider}
+                        {msg.modelUsed ? ` · ${msg.modelUsed}` : ""}
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}

@@ -6,7 +6,7 @@ const RAG_BASE_URL = "/api/learning-intelligence/v1/rag";
 
 const instance = axios.create({
   baseURL: RAG_BASE_URL,
-  timeout: 45_000,
+  timeout: 60_000,
 });
 
 instance.interceptors.request.use((config) => {
