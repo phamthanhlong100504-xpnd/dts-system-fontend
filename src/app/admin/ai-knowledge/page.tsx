@@ -10,16 +10,22 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
+  Trash2,
   XCircle,
 } from "lucide-react";
 import { RequireAdmin } from "@/components/require-admin";
 import { AdminPageHeader } from "@/features/admin/foundation/components/admin-page-header";
 import {
+  backfillAdminKnowledgeEmbeddings,
   createAdminKnowledgeChunk,
+  deleteAdminKnowledgeChunk,
   fetchAdminKnowledgeDocuments,
+  reembedAdminKnowledgeChunk,
   searchAdminKnowledgeChunks,
   updateAdminChunkStatus,
   updateAdminDocumentStatus,
+  type AdminKnowledgeChunk,
   type KnowledgeValidityStatus,
 } from "@/features/admin/ai-usage/ai-usage-service";
 import { Badge } from "@/components/ui/badge";
@@ -54,10 +60,13 @@ function AdminAiKnowledgeContent() {
   const queryClient = useQueryClient();
   const [selectedDoc, setSelectedDoc] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [vectorFilter, setVectorFilter] = useState<"ALL" | "MISSING" | "EMBEDDED">("ALL");
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdminKnowledgeChunk | null>(null);
+  const [reembeddingId, setReembeddingId] = useState<string | null>(null);
   const [docTitle, setDocTitle] = useState("");
   const [docNumber, setDocNumber] = useState("");
   const [chapter, setChapter] = useState("");
@@ -72,11 +81,12 @@ function AdminAiKnowledgeContent() {
   });
 
   const chunksQuery = useQuery({
-    queryKey: ["admin", "ai-knowledge", "chunks", selectedDoc, statusFilter, keyword, page],
+    queryKey: ["admin", "ai-knowledge", "chunks", selectedDoc, statusFilter, vectorFilter, keyword, page],
     queryFn: () =>
       searchAdminKnowledgeChunks({
         documentNumber: selectedDoc !== "ALL" ? selectedDoc : undefined,
         validityStatus: statusFilter !== "ALL" ? statusFilter : undefined,
+        missingEmbedding: vectorFilter === "MISSING" ? true : vectorFilter === "EMBEDDED" ? false : undefined,
         q: keyword.trim() || undefined,
         page,
         size: 15,
@@ -121,11 +131,15 @@ function AdminAiKnowledgeContent() {
       }),
     onSuccess: (created) => {
       invalidateKnowledge();
-      toast.success(
-        created.hasGeminiEmbedding
-          ? "Đã thêm tri thức mới và tạo vector embedding 1024 chiều."
-          : "Đã thêm tri thức mới (chỉ mục từ khóa FTS)."
-      );
+      if (created.hasGeminiEmbedding) {
+        toast.success("Đã thêm tri thức mới và tạo vector embedding 1024 chiều.");
+      } else {
+        toast.warning(
+          created.embeddingError
+            ? `Đã lưu nội dung nhưng CHƯA tạo được vector 1024d: ${created.embeddingError}`
+            : "Đã lưu nội dung nhưng CHƯA tạo được vector 1024d. Hãy bấm 'Tạo lại vector' ở bảng bên dưới."
+        );
+      }
       setCreateOpen(false);
       setDocTitle("");
       setDocNumber("");
@@ -138,9 +152,65 @@ function AdminAiKnowledgeContent() {
     onError: (err) => toast.error(err instanceof Error ? err.message : "Không thể thêm đoạn tri thức mới."),
   });
 
+  const reembedMutation = useMutation({
+    mutationFn: (chunkId: string) => {
+      setReembeddingId(chunkId);
+      return reembedAdminKnowledgeChunk(chunkId);
+    },
+    onSuccess: (updated) => {
+      invalidateKnowledge();
+      if (updated.hasGeminiEmbedding) {
+        toast.success("Đã tạo lại vector 1024 chiều thành công.");
+      } else {
+        toast.error(
+          updated.embeddingError
+            ? `Chưa tạo được vector 1024d: ${updated.embeddingError}`
+            : "Chưa tạo được vector 1024d từ Gemini Embedding."
+        );
+      }
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Lỗi khi tạo lại vector."),
+    onSettled: () => setReembeddingId(null),
+  });
+
+  const backfillMutation = useMutation({
+    mutationFn: () =>
+      backfillAdminKnowledgeEmbeddings({
+        documentNumber: selectedDoc !== "ALL" ? selectedDoc : undefined,
+        onlyValid: statusFilter === "VALID",
+        limit: 25,
+      }),
+    onSuccess: (res) => {
+      invalidateKnowledge();
+      if (res.processed === 0) {
+        toast.info("Không còn đoạn tri thức nào thiếu vector.");
+      } else if (res.failed === 0) {
+        toast.success(`Đã tạo bù vector thành công cho ${res.succeeded}/${res.processed} đoạn (còn thiếu ${res.remainingMissing}).`);
+      } else {
+        toast.warning(
+          `Đã tạo được ${res.succeeded}/${res.processed} đoạn, lỗi ${res.failed} (còn thiếu ${res.remainingMissing})${
+            res.lastError ? `: ${res.lastError}` : ""
+          }`
+        );
+      }
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Lỗi khi tạo bù vector hàng loạt."),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (chunkId: string) => deleteAdminKnowledgeChunk(chunkId),
+    onSuccess: () => {
+      invalidateKnowledge();
+      setDeleteTarget(null);
+      toast.success("Đã xóa đoạn tri thức EXPIRED.");
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Không thể xóa đoạn tri thức."),
+  });
+
   const docs = docsQuery.data ?? [];
   const totalChunksAll = docs.reduce((acc, d) => acc + d.totalChunks, 0);
   const totalValidAll = docs.reduce((acc, d) => acc + d.validChunks, 0);
+  const totalMissingAll = docs.reduce((acc, d) => acc + Math.max(0, d.totalChunks - d.embeddedChunks), 0);
   const chunkPage = chunksQuery.data;
   const totalPages = chunkPage ? Math.max(1, Math.ceil(chunkPage.totalElements / chunkPage.size)) : 1;
 
@@ -150,7 +220,22 @@ function AdminAiKnowledgeContent() {
         title="Kho tri thức Pháp luật (RAG)"
         description="Theo dõi các văn bản quy phạm pháp luật đã nạp vào pgvector, bật/tắt hiệu lực và bổ sung điều khoản mới."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {totalMissingAll > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => backfillMutation.mutate()}
+                disabled={backfillMutation.isPending}
+                className="gap-1.5 border-amber-300 text-amber-800 hover:bg-amber-50"
+              >
+                <Sparkles className="h-4 w-4" />
+                {backfillMutation.isPending
+                  ? "Đang tạo bù vector..."
+                  : `Tạo bù vector thiếu (${totalMissingAll})`}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -277,6 +362,23 @@ function AdminAiKnowledgeContent() {
               <SelectItem value="AMENDED">AMENDED</SelectItem>
             </SelectContent>
           </Select>
+
+          <Select
+            value={vectorFilter}
+            onValueChange={(v) => {
+              setVectorFilter(v as "ALL" | "MISSING" | "EMBEDDED");
+              setPage(0);
+            }}
+          >
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Vector" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Tất cả vector</SelectItem>
+              <SelectItem value="MISSING">Chưa có vector ({totalMissingAll})</SelectItem>
+              <SelectItem value="EMBEDDED">Đã có vector 1024d</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -319,7 +421,7 @@ function AdminAiKnowledgeContent() {
               <TableHead>Nội dung tri thức</TableHead>
               <TableHead className="w-[110px]">Vector</TableHead>
               <TableHead className="w-[120px]">Trạng thái</TableHead>
-              <TableHead className="w-[140px] text-right">Thao tác</TableHead>
+              <TableHead className="w-[260px] text-right">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -358,27 +460,87 @@ function AdminAiKnowledgeContent() {
                   </Badge>
                 </TableCell>
                 <TableCell className="align-top text-right">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={chunkStatusMutation.isPending}
-                    onClick={() =>
-                      chunkStatusMutation.mutate({
-                        chunkId: item.id,
-                        status: item.validityStatus === "VALID" ? "EXPIRED" : "VALID",
-                      })
-                    }
-                    className="text-xs"
-                  >
-                    {item.validityStatus === "VALID" ? "Đánh dấu EXPIRED" : "Khôi phục VALID"}
-                  </Button>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {!item.hasGeminiEmbedding && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={reembeddingId === item.id || reembedMutation.isPending}
+                        onClick={() => reembedMutation.mutate(item.id)}
+                        className="gap-1 border-amber-300 text-xs text-amber-800 hover:bg-amber-50"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {reembeddingId === item.id ? "Đang tạo..." : "Tạo lại vector"}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={chunkStatusMutation.isPending}
+                      onClick={() =>
+                        chunkStatusMutation.mutate({
+                          chunkId: item.id,
+                          status: item.validityStatus === "VALID" ? "EXPIRED" : "VALID",
+                        })
+                      }
+                      className="text-xs"
+                    >
+                      {item.validityStatus === "VALID" ? "Đánh dấu EXPIRED" : "Khôi phục VALID"}
+                    </Button>
+                    {item.validityStatus === "EXPIRED" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => setDeleteTarget(item)}
+                        className="gap-1 border-destructive/40 text-xs text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Xóa
+                      </Button>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Xác nhận xóa đoạn tri thức EXPIRED</DialogTitle>
+            <DialogDescription>
+              Thao tác này sẽ xóa vĩnh viễn đoạn tri thức{" "}
+              <span className="font-semibold text-foreground">{deleteTarget?.documentNumber}</span> khỏi cơ sở dữ liệu
+              pgvector. Bạn chắc chắn muốn xóa?
+            </DialogDescription>
+          </DialogHeader>
+          {deleteTarget && (
+            <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground line-clamp-3">
+              {deleteTarget.content}
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!deleteTarget || deleteMutation.isPending}
+              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+            >
+              {deleteMutation.isPending ? "Đang xóa..." : "Xóa vĩnh viễn"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Chunk Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

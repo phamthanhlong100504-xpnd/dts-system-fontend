@@ -94,7 +94,16 @@ export interface AdminKnowledgeChunk {
   content: string;
   validityStatus: KnowledgeValidityStatus;
   hasGeminiEmbedding: boolean;
+  embeddingError?: string | null;
   createdAt?: string | null;
+}
+
+export interface BackfillEmbeddingResult {
+  processed: number;
+  succeeded: number;
+  failed: number;
+  remainingMissing: number;
+  lastError?: string | null;
 }
 
 export interface AdminKnowledgeChunkPage {
@@ -259,6 +268,7 @@ export async function searchAdminKnowledgeChunks(params: {
   documentNumber?: string;
   validityStatus?: string;
   q?: string;
+  missingEmbedding?: boolean;
   page?: number;
   size?: number;
 }): Promise<AdminKnowledgeChunkPage> {
@@ -283,6 +293,39 @@ export async function createAdminKnowledgeChunk(
     return res.data;
   } catch (error) {
     throw extractAdminRagError(error, "Không thể thêm đoạn tri thức pháp luật mới.");
+  }
+}
+
+export async function reembedAdminKnowledgeChunk(chunkId: string): Promise<AdminKnowledgeChunk> {
+  try {
+    const res = await adminRagClient.post<AdminKnowledgeChunk>(`/knowledge/chunks/${chunkId}/embed`);
+    return res.data;
+  } catch (error) {
+    throw extractAdminRagError(error, "Không thể tạo lại vector 1024 chiều cho đoạn tri thức.");
+  }
+}
+
+export async function backfillAdminKnowledgeEmbeddings(params?: {
+  documentNumber?: string;
+  onlyValid?: boolean;
+  limit?: number;
+}): Promise<BackfillEmbeddingResult> {
+  try {
+    const res = await adminRagClient.post<BackfillEmbeddingResult>("/knowledge/chunks/backfill-embeddings", null, {
+      params,
+      timeout: 120_000,
+    });
+    return res.data;
+  } catch (error) {
+    throw extractAdminRagError(error, "Không thể tạo bù vector cho các đoạn tri thức còn thiếu.");
+  }
+}
+
+export async function deleteAdminKnowledgeChunk(chunkId: string): Promise<void> {
+  try {
+    await adminRagClient.delete(`/knowledge/chunks/${chunkId}`);
+  } catch (error) {
+    throw extractAdminRagError(error, "Không thể xóa đoạn tri thức.");
   }
 }
 
