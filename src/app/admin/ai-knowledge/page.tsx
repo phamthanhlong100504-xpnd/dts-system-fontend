@@ -202,7 +202,7 @@ function AdminAiKnowledgeContent() {
     onSuccess: () => {
       invalidateKnowledge();
       setDeleteTarget(null);
-      toast.success("Đã xóa đoạn tri thức EXPIRED.");
+      toast.success("Đã xóa đoạn tri thức.");
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Không thể xóa đoạn tri thức."),
   });
@@ -489,19 +489,17 @@ function AdminAiKnowledgeContent() {
                     >
                       {item.validityStatus === "VALID" ? "Đánh dấu EXPIRED" : "Khôi phục VALID"}
                     </Button>
-                    {item.validityStatus === "EXPIRED" && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => setDeleteTarget(item)}
-                        className="gap-1 border-destructive/40 text-xs text-destructive hover:bg-destructive/10"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Xóa
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => setDeleteTarget(item)}
+                      className="gap-1 border-destructive/40 text-xs text-destructive hover:bg-destructive/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Xóa
+                    </Button>
                   </div>
                 </TableCell>
               </TableRow>
@@ -514,11 +512,17 @@ function AdminAiKnowledgeContent() {
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Xác nhận xóa đoạn tri thức EXPIRED</DialogTitle>
+            <DialogTitle>Xác nhận xóa đoạn tri thức</DialogTitle>
             <DialogDescription>
               Thao tác này sẽ xóa vĩnh viễn đoạn tri thức{" "}
               <span className="font-semibold text-foreground">{deleteTarget?.documentNumber}</span> khỏi cơ sở dữ liệu
-              pgvector. Bạn chắc chắn muốn xóa?
+              pgvector.{" "}
+              {deleteTarget?.validityStatus === "VALID" && (
+                <span className="font-medium text-destructive">
+                  Lưu ý: Đoạn tri thức này đang có hiệu lực (VALID).
+                </span>
+              )}{" "}
+              Bạn chắc chắn muốn xóa?
             </DialogDescription>
           </DialogHeader>
           {deleteTarget && (
