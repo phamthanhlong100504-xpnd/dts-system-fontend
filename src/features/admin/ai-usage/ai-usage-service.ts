@@ -124,39 +124,6 @@ export interface CreateKnowledgeChunkRequest {
   validityStatus: KnowledgeValidityStatus;
 }
 
-export interface EvalCaseOutcome {
-  id: string;
-  category: string;
-  question: string;
-  passed: boolean;
-  expectedOutOfScope: boolean;
-  blockedByGuardrail: boolean;
-  retrievalHit: boolean;
-  reciprocalRank: number;
-  citationValid?: boolean | null;
-  fallback?: boolean | null;
-  provider?: string | null;
-  modelUsed?: string | null;
-  latencyMs: number;
-  retrievedCitations: string[];
-  note: string;
-}
-
-export interface EvalRunSummary {
-  id: string;
-  mode: "RETRIEVAL_ONLY" | "FULL_E2E";
-  totalCases: number;
-  passedCases: number;
-  hitRateAtK: number;
-  meanReciprocalRank: number;
-  guardrailAccuracy: number;
-  citationValidRate?: number | null;
-  fallbackRate?: number | null;
-  avgLatencyMs: number;
-  createdAt: string;
-  cases: EvalCaseOutcome[];
-}
-
 export interface AdminDailyUsageResponse {
   date: string;
   baseDailyLimit: number;
@@ -354,29 +321,5 @@ export async function updateAdminDocumentStatus(
     return res.data;
   } catch (error) {
     throw extractAdminRagError(error, "Không thể cập nhật trạng thái hiệu lực văn bản.");
-  }
-}
-
-export async function runAdminRagEvaluation(
-  mode: "RETRIEVAL_ONLY" | "FULL_E2E",
-  maxCases?: number
-): Promise<EvalRunSummary> {
-  try {
-    const res = await adminRagClient.post<EvalRunSummary>("/evaluation/run", null, {
-      params: { mode, ...(maxCases ? { maxCases } : {}) },
-      timeout: 120_000,
-    });
-    return res.data;
-  } catch (error) {
-    throw extractAdminRagError(error, "Không thể chạy bộ đánh giá tự động RAG.");
-  }
-}
-
-export async function fetchAdminRagEvaluations(): Promise<EvalRunSummary[]> {
-  try {
-    const res = await adminRagClient.get<EvalRunSummary[]>("/evaluation/runs");
-    return Array.isArray(res.data) ? res.data : [];
-  } catch (error) {
-    throw extractAdminRagError(error, "Không thể tải lịch sử đánh giá RAG.");
   }
 }

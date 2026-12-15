@@ -81,7 +81,7 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
   if (access?.capabilities) {
     if (!validCapabilityGrant(access.capabilities, access.actorId)) return false;
     if (
-      (id === "ai-usage" || id === "ai-knowledge" || id === "ai-evaluation") &&
+      (id === "ai-usage" || id === "ai-knowledge") &&
       access.capabilities.pages[id] === undefined
     ) {
       return access.roles.includes("ROLE_ADMIN");
@@ -105,8 +105,7 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
     case "media":
     case "content-releases":
     case "ai-usage":
-    case "ai-knowledge":
-    case "ai-evaluation": return true; // Admin metadata / AI usage, knowledge & eval management.
+    case "ai-knowledge": return true; // Admin metadata / AI usage & knowledge management.
     default: return false;
   }
 }
