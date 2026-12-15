@@ -23,6 +23,7 @@ import { AiInstructorLauncher } from "./ai-instructor-launcher";
 import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
 import { QuestionDetailCard } from "./question-detail-card";
+import { AiLockedBanner } from "./ai-locked-banner";
 
 export function RAGChatWidget() {
   const pathname = usePathname();
@@ -305,24 +306,28 @@ export function RAGChatWidget() {
 
           {/* Ô nhập tin nhắn */}
           <div className="p-3 bg-white border-t border-slate-200 shrink-0">
+            <AiLockedBanner quota={quota} compact />
             <div className="flex items-end gap-2 bg-slate-50 border border-slate-300 rounded-2xl p-1.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-100 transition-all">
               <textarea
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value.slice(0, 500))}
                 onKeyDown={handleKeyDown}
+                disabled={Boolean(quota?.aiLocked)}
                 placeholder={
-                  contextType === "THEORY_QUESTION"
-                    ? `Hỏi thêm về câu #${contextRefId}...`
-                    : "Hỏi về điều luật, mức phạt giao thông..."
+                  quota?.aiLocked
+                    ? "Tài khoản đang bị khóa AI..."
+                    : contextType === "THEORY_QUESTION"
+                      ? `Hỏi thêm về câu #${contextRefId}...`
+                      : "Hỏi về điều luật, mức phạt giao thông..."
                 }
                 rows={1}
-                className="flex-1 bg-transparent border-none text-xs px-2 py-1.5 focus:outline-hidden resize-none max-h-24 text-slate-900 placeholder:text-slate-400"
+                className="flex-1 bg-transparent border-none text-xs px-2 py-1.5 focus:outline-hidden resize-none max-h-24 text-slate-900 placeholder:text-slate-400 disabled:opacity-60"
               />
               <Button
                 size="sm"
                 type="button"
                 onClick={handleSend}
-                disabled={!inputText.trim() || isLoading}
+                disabled={!inputText.trim() || isLoading || Boolean(quota?.aiLocked)}
                 className="size-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-0 shrink-0 shadow-xs cursor-pointer"
               >
                 <Send className="size-3.5" />

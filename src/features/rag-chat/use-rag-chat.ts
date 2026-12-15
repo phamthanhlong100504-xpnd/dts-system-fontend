@@ -43,7 +43,7 @@ const INITIAL_MESSAGE: ChatMessage = {
   id: "welcome-msg",
   role: "assistant",
   content:
-    "Chào bạn! Tôi là **Giảng viên AI DTS**, trợ lý chuyên giải đáp quy định pháp luật giao thông dựa trên **Luật TTATGTĐB 2024 (36/2024/QH15)** và **Nghị định 100/2019/NĐ-CP**.\n\nBạn có thể đặt bất kỳ câu hỏi nào về luật giao thông, mức xử phạt, hoặc chọn câu hỏi mẫu bên dưới để bắt đầu!",
+    "Chào bạn! Tôi là **Giảng viên AI DTS**, trợ lý chuyên giải đáp quy định pháp luật giao thông dựa trên **Luật TTATGTĐB 2024 (36/2024/QH15)**, **Nghị định 168/2024/NĐ-CP** và **Thông tư 38/2024/TT-BGTVT**.\n\nBạn có thể đặt bất kỳ câu hỏi nào về luật giao thông, mức xử phạt, hoặc chọn câu hỏi mẫu bên dưới để bắt đầu!",
   timestamp: new Date().toISOString(),
   suggestedActions: [
     "Nồng độ cồn khi lái xe ô tô bị xử phạt thế nào?",
@@ -164,7 +164,10 @@ export function useRAGChat() {
         let errorMsg = "Có lỗi xảy ra khi kết nối tới Trợ lý AI.";
         if (err instanceof RAGApiError) {
           errorMsg = err.message;
-          if (err.status === 429) {
+          if (err.code === "USER_AI_BLOCKED") {
+            toast.error("Quyền AI đang bị khóa", { description: err.message });
+            queryClient.invalidateQueries({ queryKey: ragKeys.quota() });
+          } else if (err.status === 429) {
             toast.error("Hạn mức câu hỏi", { description: err.message });
           } else {
             toast.error("Lỗi AI Service", { description: err.message });

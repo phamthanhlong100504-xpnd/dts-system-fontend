@@ -5,14 +5,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  Ban,
   Bot,
   Calendar,
   Gift,
+  Lock,
   MessageSquare,
   Plus,
   RefreshCw,
   Search,
   Sparkles,
+  Unlock,
   Users,
 } from "lucide-react";
 import { RequireAdmin } from "@/components/require-admin";
@@ -21,6 +24,8 @@ import { useUsers } from "@/features/admin/use-admin";
 import {
   fetchAdminDailyAiUsage,
   grantAdminBonusQueries,
+  lockAdminUserAi,
+  unlockAdminUserAi,
 } from "@/features/admin/ai-usage/ai-usage-service";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +58,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-type UsageFilterStatus = "all" | "active" | "warning" | "exhausted" | "extended";
+type UsageFilterStatus = "all" | "active" | "warning" | "exhausted" | "extended" | "locked";
 type UsageSortOption = "queries_desc" | "queries_asc" | "tokens_desc" | "bonus_desc";
 
 interface MergedAiUsageRow {
@@ -71,9 +76,14 @@ interface MergedAiUsageRow {
   totalTokensConsumed: number;
   bonusNote: string | null;
   lastRequestedAt: string | null;
+  aiLocked: boolean;
+  aiLockPermanent: boolean;
+  aiLockExpiresAt: string | null;
+  aiLockReason: string | null;
 }
 
 const BONUS_PRESETS = [10, 20, 30, 50] as const;
+const LOCK_DAY_PRESETS = [1, 7, 30] as const;
 const TOKENS_PER_BONUS_QUERY = 1500;
 
 function getLocalTodayIso(): string {
@@ -123,6 +133,11 @@ function AdminAiUsageContent() {
   const [bonusAmount, setBonusAmount] = useState<string>("20");
   const [bonusReason, setBonusReason] = useState<string>("");
 
+  const [lockTarget, setLockTarget] = useState<MergedAiUsageRow | null>(null);
+  const [lockMode, setLockMode] = useState<"temporary" | "permanent">("temporary");
+  const [lockDays, setLockDays] = useState<string>("1");
+  const [lockReason, setLockReason] = useState<string>("");
+
   const usageQuery = useQuery({
     queryKey: ["admin", "ai-usage", selectedDate],
     queryFn: () => fetchAdminDailyAiUsage(selectedDate),
@@ -164,6 +179,48 @@ function AdminAiUsageContent() {
     },
   });
 
+  const lockMutation = useMutation({
+    mutationFn: ({
+      userId,
+      durationDays,
+      permanent,
+      reason,
+    }: {
+      userId: string;
+      durationDays?: number;
+      permanent: boolean;
+      reason?: string;
+    }) => lockAdminUserAi(userId, { durationDays, permanent, reason }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "ai-usage", selectedDate] });
+      queryClient.invalidateQueries({ queryKey: ["rag-chat", "quota"] });
+      toast.success(
+        res.aiLockPermanent
+          ? "Đã khóa vĩnh viễn quyền sử dụng Trợ lý AI."
+          : `Đã khóa quyền sử dụng AI đến ${formatDateTimeVi(res.aiLockExpiresAt ?? null)}.`
+      );
+      setLockTarget(null);
+      setLockMode("temporary");
+      setLockDays("1");
+      setLockReason("");
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Không thể khóa quyền sử dụng AI.");
+    },
+  });
+
+  const unlockMutation = useMutation({
+    mutationFn: (userId: string) => unlockAdminUserAi(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "ai-usage", selectedDate] });
+      queryClient.invalidateQueries({ queryKey: ["rag-chat", "quota"] });
+      toast.success("Đã mở khóa quyền sử dụng Trợ lý AI.");
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Không thể mở khóa quyền sử dụng AI.");
+    },
+  });
+
   const baseDailyLimit = usageQuery.data?.baseDailyLimit ?? 30;
 
   const mergedRows = useMemo<MergedAiUsageRow[]>(() => {
@@ -186,6 +243,10 @@ function AdminAiUsageContent() {
         totalTokensConsumed: 0,
         bonusNote: null,
         lastRequestedAt: null,
+        aiLocked: false,
+        aiLockPermanent: false,
+        aiLockExpiresAt: null,
+        aiLockReason: null,
       });
     }
 
@@ -202,6 +263,10 @@ function AdminAiUsageContent() {
           totalTokensConsumed: item.totalTokensConsumed,
           bonusNote: item.bonusNote ?? null,
           lastRequestedAt: item.lastRequestedAt ?? null,
+          aiLocked: Boolean(item.aiLocked),
+          aiLockPermanent: Boolean(item.aiLockPermanent),
+          aiLockExpiresAt: item.aiLockExpiresAt ?? null,
+          aiLockReason: item.aiLockReason ?? null,
         });
       } else {
         rowMap.set(item.userId, {
@@ -218,6 +283,10 @@ function AdminAiUsageContent() {
           totalTokensConsumed: item.totalTokensConsumed,
           bonusNote: item.bonusNote ?? null,
           lastRequestedAt: item.lastRequestedAt ?? null,
+          aiLocked: Boolean(item.aiLocked),
+          aiLockPermanent: Boolean(item.aiLockPermanent),
+          aiLockExpiresAt: item.aiLockExpiresAt ?? null,
+          aiLockReason: item.aiLockReason ?? null,
         });
       }
     }
@@ -283,6 +352,8 @@ function AdminAiUsageContent() {
           return row.effectiveDailyLimit > 0 && row.remainingQueries === 0;
         case "extended":
           return row.bonusQueries > 0;
+        case "locked":
+          return row.aiLocked;
         case "all":
         default:
           return true;
@@ -316,10 +387,22 @@ function AdminAiUsageContent() {
     parsedBonusAmount >= 1 &&
     parsedBonusAmount <= 500;
 
+  const parsedLockDays = Number.parseInt(lockDays, 10);
+  const isLockValid =
+    lockMode === "permanent" ||
+    (Number.isInteger(parsedLockDays) && parsedLockDays >= 1 && parsedLockDays <= 3650);
+
   const openGrantDialog = (row: MergedAiUsageRow) => {
     setGrantTarget(row);
     setBonusAmount("20");
     setBonusReason(row.bonusNote ?? "");
+  };
+
+  const openLockDialog = (row: MergedAiUsageRow) => {
+    setLockTarget(row);
+    setLockMode("temporary");
+    setLockDays("1");
+    setLockReason(row.aiLockReason ?? "");
   };
 
   const handleGrantSubmit = (event: React.FormEvent) => {
@@ -329,6 +412,17 @@ function AdminAiUsageContent() {
       userId: grantTarget.userId,
       addQueries: parsedBonusAmount,
       reason: bonusReason,
+    });
+  };
+
+  const handleLockSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!lockTarget || !isLockValid) return;
+    lockMutation.mutate({
+      userId: lockTarget.userId,
+      durationDays: lockMode === "temporary" ? parsedLockDays : undefined,
+      permanent: lockMode === "permanent",
+      reason: lockReason,
     });
   };
 
@@ -482,6 +576,7 @@ function AdminAiUsageContent() {
               <SelectItem value="warning">Sắp hết lượt (≥ 80%)</SelectItem>
               <SelectItem value="exhausted">Đã hết lượt (100%)</SelectItem>
               <SelectItem value="extended">Đã gia hạn thêm lượt</SelectItem>
+              <SelectItem value="locked">Đang bị khóa AI</SelectItem>
             </SelectContent>
           </Select>
 
@@ -619,10 +714,23 @@ function AdminAiUsageContent() {
                                   UUID
                                 </Badge>
                               )}
+                              {row.aiLocked && (
+                                <Badge variant="destructive" className="h-5 gap-1 px-1.5 text-[10px]">
+                                  <Ban className="h-2.5 w-2.5" />
+                                  {row.aiLockPermanent
+                                    ? "Khóa vĩnh viễn"
+                                    : `Khóa đến ${formatDateTimeVi(row.aiLockExpiresAt)}`}
+                                </Badge>
+                              )}
                             </div>
                             <p className="truncate text-xs text-muted-foreground">
                               {row.email || row.username || row.userId}
                             </p>
+                            {row.aiLocked && row.aiLockReason && (
+                              <p className="truncate text-[11px] text-destructive" title={row.aiLockReason}>
+                                Lý do khóa: {row.aiLockReason}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -694,16 +802,42 @@ function AdminAiUsageContent() {
                       </TableCell>
 
                       <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openGrantDialog(row)}
-                          className="gap-1.5 border-primary/25 text-primary hover:bg-primary/5 hover:text-primary"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          Gia hạn lượt
-                        </Button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openGrantDialog(row)}
+                            className="gap-1.5 border-primary/25 text-primary hover:bg-primary/5 hover:text-primary"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Gia hạn
+                          </Button>
+                          {row.aiLocked ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={unlockMutation.isPending}
+                              onClick={() => unlockMutation.mutate(row.userId)}
+                              className="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                            >
+                              <Unlock className="h-3.5 w-3.5" />
+                              Mở khóa
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openLockDialog(row)}
+                              className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5"
+                            >
+                              <Lock className="h-3.5 w-3.5" />
+                              Khóa AI
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -833,6 +967,118 @@ function AdminAiUsageContent() {
                     : isBonusValid
                       ? `Xác nhận +${parsedBonusAmount} lượt`
                       : "Xác nhận gia hạn"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Lock User AI Dialog */}
+      <Dialog
+        open={Boolean(lockTarget)}
+        onOpenChange={(open) => {
+          if (!open && !lockMutation.isPending) {
+            setLockTarget(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Lock className="h-5 w-5" />
+              Khóa quyền sử dụng Trợ lý AI
+            </DialogTitle>
+            <DialogDescription>
+              Học viên bị khóa sẽ không thể gửi câu hỏi tới Trợ lý AI cho đến khi hết hạn hoặc được mở khóa.
+            </DialogDescription>
+          </DialogHeader>
+
+          {lockTarget && (
+            <form onSubmit={handleLockSubmit} className="space-y-4">
+              <div className="rounded-xl border bg-muted/40 p-3.5 text-sm">
+                <p className="font-semibold text-foreground">{lockTarget.fullName}</p>
+                <p className="text-xs text-muted-foreground">
+                  {lockTarget.email || lockTarget.username || lockTarget.userId}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Chọn thời hạn khóa</Label>
+                <div className="grid grid-cols-4 gap-2">
+                  {LOCK_DAY_PRESETS.map((days) => {
+                    const active = lockMode === "temporary" && parsedLockDays === days;
+                    return (
+                      <Button
+                        key={days}
+                        type="button"
+                        size="sm"
+                        variant={active ? "default" : "outline"}
+                        onClick={() => {
+                          setLockMode("temporary");
+                          setLockDays(String(days));
+                        }}
+                      >
+                        {days === 1 ? "1 ngày (MĐ)" : `${days} ngày`}
+                      </Button>
+                    );
+                  })}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={lockMode === "permanent" ? "destructive" : "outline"}
+                    onClick={() => setLockMode("permanent")}
+                  >
+                    Vĩnh viễn
+                  </Button>
+                </div>
+              </div>
+
+              {lockMode === "temporary" && (
+                <div className="space-y-2">
+                  <Label htmlFor="lock-days-input">Số ngày khóa tùy chỉnh (1 – 3650 ngày)</Label>
+                  <Input
+                    id="lock-days-input"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    required
+                    value={lockDays}
+                    onChange={(e) => setLockDays(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="lock-reason-input">Lý do khóa (hiển thị cho học viên)</Label>
+                <Input
+                  id="lock-reason-input"
+                  maxLength={500}
+                  placeholder="VD: Gửi truy vấn spam hoặc lạm dụng câu hỏi ngoài phạm vi"
+                  value={lockReason}
+                  onChange={(e) => setLockReason(e.target.value)}
+                />
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setLockTarget(null)}
+                  disabled={lockMutation.isPending}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={!isLockValid || lockMutation.isPending}
+                >
+                  {lockMutation.isPending
+                    ? "Đang khóa..."
+                    : lockMode === "permanent"
+                      ? "Xác nhận khóa vĩnh viễn"
+                      : `Xác nhận khóa ${isLockValid ? parsedLockDays : 1} ngày`}
                 </Button>
               </DialogFooter>
             </form>

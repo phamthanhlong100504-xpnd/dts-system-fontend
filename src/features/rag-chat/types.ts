@@ -27,7 +27,7 @@ export interface LegalSourceItem {
   point?: string;
   citation: string;
   snippet: string;
-  validityStatus: "VALID" | "EXPIRED";
+  validityStatus: "VALID" | "EXPIRED" | "AMENDED";
 }
 
 export interface QuestionOption {
@@ -78,6 +78,10 @@ export interface RAGQuotaResponse {
   remainingDailyQueries: number;
   maxDailyQueries: number;
   rateLimitPerMinute: number;
+  aiLocked?: boolean;
+  aiLockPermanent?: boolean;
+  aiLockExpiresAt?: string | null;
+  aiLockReason?: string | null;
 }
 
 export interface ChatMessage {

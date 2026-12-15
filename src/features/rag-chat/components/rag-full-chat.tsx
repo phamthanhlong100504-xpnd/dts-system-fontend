@@ -18,6 +18,7 @@ import { shouldShowQuestionDetail, useRAGChat } from "../use-rag-chat";
 import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
 import { QuestionDetailCard } from "./question-detail-card";
+import { AiLockedBanner } from "./ai-locked-banner";
 
 export function RAGFullChat() {
   const [inputText, setInputText] = useState("");
@@ -320,20 +321,26 @@ export function RAGFullChat() {
 
           {/* Khung nhập tin nhắn */}
           <div className="p-4 bg-white border-t border-slate-200 shrink-0">
+            <AiLockedBanner quota={quota} />
             <div className="flex items-end gap-3 bg-slate-50 border border-slate-300 rounded-2xl p-2 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
               <textarea
                 ref={inputRef}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value.slice(0, 500))}
                 onKeyDown={handleKeyDown}
-                placeholder="Nhập câu hỏi về luật giao thông, mức xử phạt, quy tắc nhường đường..."
+                disabled={Boolean(quota?.aiLocked)}
+                placeholder={
+                  quota?.aiLocked
+                    ? "Tài khoản đang bị tạm khóa quyền sử dụng Trợ lý AI..."
+                    : "Nhập câu hỏi về luật giao thông, mức xử phạt, quy tắc nhường đường..."
+                }
                 rows={2}
-                className="flex-1 bg-transparent border-none text-xs sm:text-sm px-2 py-1 focus:outline-hidden resize-none max-h-32 text-slate-900 placeholder:text-slate-400"
+                className="flex-1 bg-transparent border-none text-xs sm:text-sm px-2 py-1 focus:outline-hidden resize-none max-h-32 text-slate-900 placeholder:text-slate-400 disabled:opacity-60"
               />
               <Button
                 type="button"
                 onClick={handleSend}
-                disabled={!inputText.trim() || isLoading}
+                disabled={!inputText.trim() || isLoading || Boolean(quota?.aiLocked)}
                 className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-4 py-2 shrink-0 shadow-xs h-10 text-xs font-semibold cursor-pointer"
               >
                 <Send className="size-4 mr-1.5" /> Gửi
