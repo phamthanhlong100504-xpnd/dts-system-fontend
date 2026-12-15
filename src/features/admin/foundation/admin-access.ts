@@ -80,7 +80,10 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
   if (!canEnterCurrentAdmin(access)) return false;
   if (access?.capabilities) {
     if (!validCapabilityGrant(access.capabilities, access.actorId)) return false;
-    if (id === "ai-usage" && access.capabilities.pages[id] === undefined) {
+    if (
+      (id === "ai-usage" || id === "ai-knowledge" || id === "ai-evaluation") &&
+      access.capabilities.pages[id] === undefined
+    ) {
       return access.roles.includes("ROLE_ADMIN");
     }
     return access.capabilities.pages[id] === true;
@@ -101,7 +104,9 @@ export function canReadAdminPage(access: AdminAccess | null, id: string): boolea
     case "settings": return true; // Existing role-guarded screens; no new capability granted.
     case "media":
     case "content-releases":
-    case "ai-usage": return true; // Admin metadata / AI usage management.
+    case "ai-usage":
+    case "ai-knowledge":
+    case "ai-evaluation": return true; // Admin metadata / AI usage, knowledge & eval management.
     default: return false;
   }
 }

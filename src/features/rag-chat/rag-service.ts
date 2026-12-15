@@ -34,12 +34,14 @@ instance.interceptors.request.use((config) => {
 export class RAGApiError extends Error {
   status?: number;
   remainingDailyQueries?: number;
+  code?: string;
 
-  constructor(message: string, status?: number, remainingDailyQueries?: number) {
+  constructor(message: string, status?: number, remainingDailyQueries?: number, code?: string) {
     super(message);
     this.name = "RAGApiError";
     this.status = status;
     this.remainingDailyQueries = remainingDailyQueries;
+    this.code = code;
   }
 }
 
@@ -55,6 +57,15 @@ export async function sendRAGChatMessage(request: RAGChatRequest): Promise<RAGCh
     if (axios.isAxiosError(error)) {
       const axiosError = error as AxiosError<{ message?: string; error?: string }>;
       const status = axiosError.response?.status;
+      const errCode = axiosError.response?.data?.error;
+      if (status === 403 && errCode === "USER_AI_BLOCKED") {
+        throw new RAGApiError(
+          axiosError.response?.data?.message || "Tài khoản của bạn đang bị khóa quyền sử dụng Trợ lý AI.",
+          403,
+          0,
+          "USER_AI_BLOCKED"
+        );
+      }
       if (status === 429) {
         throw new RAGApiError(
           "Bạn đã gửi câu hỏi quá nhanh (tối đa 5 câu/phút) hoặc đã hết hạn mức 30 câu hỏi miễn phí hôm nay. Vui lòng thử lại vào ngày mai!",
