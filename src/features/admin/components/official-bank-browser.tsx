@@ -4,7 +4,7 @@ import { adminStatusLabel } from "@/features/admin/foundation/admin-ui-labels";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, HelpCircle, History, Info, Loader2, Pencil, RefreshCw, Search } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, HelpCircle, History, Info, Loader2, Pencil, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import {
   writeOfficialBankCache,
 } from "../official-bank-cache";
 import { fetchQuestionVersionsApi, type ContentQuestionRecord } from "../admin-content-service";
-import { useBankVersions, useKafkaBackfill, useReviseQuestion } from "../use-admin-content";
+import { useActivateBankVersion, useBankVersions, useDeleteBankVersion, useKafkaBackfill, useReviseQuestion } from "../use-admin-content";
 import { useAdminAccess } from "../foundation/admin-access-provider";
 import { AdminPageState } from "../foundation/components/admin-page-state";
 import { adminFailure } from "../foundation/admin-errors";
@@ -211,8 +211,24 @@ export function OfficialBankBrowser({
 
   const canCreate = !onPick && !compact && can("questions", "create");
   const canUpdate = !onPick && !compact && !isArchivedBank && can("questions", "update");
+  const canManageVersions = !onPick && !compact && !selectionBankVersion;
   const reviseMutation = useReviseQuestion();
   const backfillMutation = useKafkaBackfill();
+  const activateBankMutation = useActivateBankVersion();
+  const deleteBankMutation = useDeleteBankVersion();
+  const publishedBankCount = availableBankVersions.filter((b) => b.status === "PUBLISHED").length;
+  const canActivateCurrentBank =
+    canManageVersions &&
+    can("questions", "update") &&
+    Boolean(bankVersion) &&
+    (isArchivedBank || publishedBankCount > 1);
+  const canDeleteCurrentBank =
+    canManageVersions &&
+    can("questions", "delete") &&
+    Boolean(bankVersion) &&
+    bankVersion !== "dts-2026-600-v1" &&
+    bankVersion !== "legacy-v1" &&
+    availableBankVersions.length > 1;
 
   const [revising, setRevising] = useState<OfficialBankQuestion | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -292,10 +308,73 @@ export function OfficialBankBrowser({
         clearOfficialBankBrowserCache();
         await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
         await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+        await queryClient.invalidateQueries({ queryKey: ["license", "catalog"] });
         toast.success(`Đã đồng bộ ${report.chaptersSent} chương & ${report.questionsSent} câu hỏi sang Practice.`);
       },
       onError: (err) => {
         toast.error(adminFailure(err, "Đồng bộ dữ liệu thất bại.").message);
+      },
+    });
+  };
+
+  const handleActivateBank = () => {
+    if (!bankVersion || activateBankMutation.isPending) return;
+    if (
+      !window.confirm(
+        `Đặt phiên bản "${bankVersion}" làm ngân hàng chính duy nhất?\n\nCác phiên bản khác sẽ chuyển sang Lưu trữ và hệ thống học/thi (Practice) sẽ đồng bộ theo phiên bản này.`
+      )
+    ) {
+      return;
+    }
+    activateBankMutation.mutate(bankVersion, {
+      onSuccess: async (res) => {
+        clearOfficialBankBrowserCache();
+        setSelectedBankVersion(res.bankVersion);
+        reset();
+        await queryClient.invalidateQueries({ queryKey: ["admin", "bank-versions"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+        window.setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: ["license", "catalog"] });
+        }, 1200);
+        toast.success(`Đã đặt "${res.bankVersion}" làm phiên bản ngân hàng chính.`);
+      },
+      onError: (err) => {
+        toast.error(adminFailure(err, "Kích hoạt phiên bản ngân hàng thất bại.").message);
+      },
+    });
+  };
+
+  const handleDeleteBank = () => {
+    if (!bankVersion || deleteBankMutation.isPending) return;
+    if (
+      !window.confirm(
+        `Xóa phiên bản ngân hàng "${bankVersion}"?\n\nToàn bộ câu hỏi và chương thuộc phiên bản này sẽ bị xóa khỏi Content Builder và dọn đồng bộ khỏi Practice.`
+      )
+    ) {
+      return;
+    }
+    const deletingVersion = bankVersion;
+    const fallbackVersion =
+      availableBankVersions.find((b) => b.bankVersion === "dts-2026-600-v1")?.bankVersion ??
+      availableBankVersions.find((b) => b.bankVersion !== deletingVersion)?.bankVersion ??
+      null;
+
+    deleteBankMutation.mutate(deletingVersion, {
+      onSuccess: async () => {
+        clearOfficialBankBrowserCache();
+        setSelectedBankVersion(fallbackVersion);
+        reset();
+        await queryClient.invalidateQueries({ queryKey: ["admin", "bank-versions"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+        await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+        window.setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: ["license", "catalog"] });
+        }, 1200);
+        toast.success(`Đã xóa phiên bản "${deletingVersion}".`);
+      },
+      onError: (err) => {
+        toast.error(adminFailure(err, "Xóa phiên bản ngân hàng thất bại.").message);
       },
     });
   };
@@ -350,6 +429,34 @@ export function OfficialBankBrowser({
                 >
                   {backfillMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
                   Đồng bộ dữ liệu
+                </Button>
+              )}
+              {canActivateCurrentBank && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleActivateBank}
+                  disabled={activateBankMutation.isPending || deleteBankMutation.isPending}
+                  className="gap-1.5"
+                  title="Đặt phiên bản đang xem làm ngân hàng chính cho toàn bộ hệ thống"
+                >
+                  {activateBankMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4 text-emerald-600" />}
+                  Đặt làm bản chính
+                </Button>
+              )}
+              {canDeleteCurrentBank && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDeleteBank}
+                  disabled={deleteBankMutation.isPending || activateBankMutation.isPending}
+                  className="gap-1.5 border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                  title="Xóa phiên bản ngân hàng thử nghiệm này"
+                >
+                  {deleteBankMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  Xóa phiên bản
                 </Button>
               )}
             </div>
@@ -491,7 +598,7 @@ export function OfficialBankBrowser({
         )}
         {selected && !selected.bankCountsMatch && !isArchivedBank && (
           <p role="alert" className="text-sm text-amber-800">
-            Số lượng câu hỏi của hạng này chưa khớp hoàn toàn với ma trận chuẩn. Vui lòng kiểm tra lại nếu đang chuẩn bị nhập mới.
+            Số lượng câu hỏi của hạng này ở ngân hàng hiện hành ({selected.bankVersion}) chưa khớp hoàn toàn với ma trận chuẩn. Nếu bạn vừa nhập bản test ít câu, hãy bấm <strong>Xóa phiên bản</strong> test hoặc chọn <strong>dts-2026-600-v1</strong> rồi bấm <strong>Đặt làm bản chính</strong>.
           </p>
         )}
         {bank.data && !questionsView && (

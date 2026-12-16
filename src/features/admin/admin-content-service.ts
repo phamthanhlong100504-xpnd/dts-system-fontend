@@ -275,3 +275,26 @@ export async function importBulkQuestionsApi(payload: BulkQuestionImportPayload)
       : [],
   };
 }
+
+export async function activateBankVersionApi(bankVersion: string): Promise<BankVersionSummary> {
+  const trimmed = bankVersion.trim();
+  if (!trimmed) throw new Error("Thiếu mã phiên bản ngân hàng.");
+  const actor = theoryActor("questions", "update");
+  const r = record(await contentBuilderApi.post<unknown>(`/v1/questions/bank-versions/${encodeURIComponent(trimmed)}/activate`, {}));
+  actor.assert();
+  return {
+    bankVersion: text(r.bankVersion, "phiên bản ngân hàng"),
+    status: typeof r.status === "string" ? r.status : "PUBLISHED",
+    chapterCount: Number(r.chapterCount ?? 0),
+    questionCount: Number(r.questionCount ?? 0),
+    updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : undefined,
+  };
+}
+
+export async function deleteBankVersionApi(bankVersion: string): Promise<void> {
+  const trimmed = bankVersion.trim();
+  if (!trimmed) throw new Error("Thiếu mã phiên bản ngân hàng.");
+  const actor = theoryActor("questions", "delete");
+  await contentBuilderApi.delete<void>(`/v1/questions/bank-versions/${encodeURIComponent(trimmed)}`);
+  actor.assert();
+}
