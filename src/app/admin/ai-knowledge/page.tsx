@@ -6,7 +6,10 @@ import { toast } from "sonner";
 import {
   BookOpen,
   CheckCircle2,
+  Copy,
   Database,
+  Download,
+  HelpCircle,
   Plus,
   RefreshCw,
   Search,
@@ -59,6 +62,31 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+const IMPORT_JSON_TEMPLATE = JSON.stringify(
+  [
+    {
+      documentNumber: "168/2024/NĐ-CP",
+      documentTitle: "Nghị định quy định xử phạt vi phạm hành chính về trật tự, an toàn giao thông đường bộ",
+      chapter: "II",
+      article: "7",
+      clause: "7",
+      point: "a",
+      content: "Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng đối với người điều khiển xe mô tô, xe gắn máy đi ngược chiều của đường một chiều hoặc đi ngược chiều trên đường có biển Cấm đi ngược chiều.",
+      validityStatus: "VALID",
+    },
+    {
+      documentNumber: "QCVN 41:2024/BGTVT (Biển báo)",
+      documentTitle: "Danh mục biển báo hiệu đường bộ Việt Nam",
+      chapter: "Biển cấm",
+      article: "P.102",
+      content: "Biển báo P.102 - Cấm đi ngược chiều (Nhóm: Biển cấm). Ý nghĩa: Cấm tất cả các loại phương tiện đi vào theo chiều đặt biển, trừ xe ưu tiên theo quy định.",
+      validityStatus: "VALID",
+    },
+  ],
+  null,
+  2
+);
+
 function AdminAiKnowledgeContent() {
   const queryClient = useQueryClient();
   const [selectedDoc, setSelectedDoc] = useState<string>("ALL");
@@ -69,8 +97,10 @@ function AdminAiKnowledgeContent() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [importGuideOpen, setImportGuideOpen] = useState(false);
   const [importFileName, setImportFileName] = useState("");
   const [importItems, setImportItems] = useState<CreateKnowledgeChunkRequest[]>([]);
+  const [importInvalidCount, setImportInvalidCount] = useState(0);
   const [importSkipDuplicates, setImportSkipDuplicates] = useState(true);
   const [detailTarget, setDetailTarget] = useState<AdminKnowledgeChunk | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminKnowledgeChunk | null>(null);
@@ -233,9 +263,31 @@ function AdminAiKnowledgeContent() {
       setImportOpen(false);
       setImportFileName("");
       setImportItems([]);
+      setImportInvalidCount(0);
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Import tệp tri thức thất bại."),
   });
+
+  const handleCopyImportTemplate = async () => {
+    try {
+      await navigator.clipboard.writeText(IMPORT_JSON_TEMPLATE);
+      toast.success("Đã copy cấu trúc JSON mẫu.");
+    } catch {
+      toast.error("Trình duyệt không hỗ trợ copy tự động.");
+    }
+  };
+
+  const handleDownloadImportTemplate = () => {
+    const blob = new Blob([IMPORT_JSON_TEMPLATE], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "rag_knowledge_template.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const handleImportFileChange = async (file: File | undefined) => {
     if (!file) return;
@@ -244,15 +296,18 @@ function AdminAiKnowledgeContent() {
       const parsed = JSON.parse(rawText);
       const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : null;
       if (!list || list.length === 0) {
-        toast.error("File JSON không hợp lệ hoặc không có phần tử nào.");
+        toast.error("File JSON phải là mảng [ { ... } ] hoặc object { items: [ ... ] } và không được rỗng.");
         return;
       }
       const normalized: CreateKnowledgeChunkRequest[] = [];
+      let invalidCount = 0;
       for (const entry of list) {
         if (
           entry &&
           typeof entry.documentNumber === "string" &&
+          entry.documentNumber.trim().length > 0 &&
           typeof entry.documentTitle === "string" &&
+          entry.documentTitle.trim().length > 0 &&
           typeof entry.content === "string" &&
           entry.content.trim().length >= 10
         ) {
@@ -269,14 +324,17 @@ function AdminAiKnowledgeContent() {
                 ? entry.validityStatus
                 : "VALID",
           });
+        } else {
+          invalidCount++;
         }
       }
       if (normalized.length === 0) {
-        toast.error("Không tìm thấy đoạn tri thức hợp lệ (cần documentNumber, documentTitle, content >= 10 ký tự).");
+        toast.error("Không tìm thấy đoạn tri thức hợp lệ (bắt buộc có documentNumber, documentTitle và content >= 10 ký tự).");
         return;
       }
       setImportFileName(file.name);
       setImportItems(normalized);
+      setImportInvalidCount(invalidCount);
     } catch {
       toast.error("Không đọc được file JSON. Vui lòng kiểm tra đúng định dạng JSON.");
     }
@@ -321,6 +379,17 @@ function AdminAiKnowledgeContent() {
             >
               <RefreshCw className="h-4 w-4" />
               Làm mới
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setImportGuideOpen(true)}
+              className="gap-1.5"
+              title="Xem cấu trúc chuẩn bị file JSON và tải file mẫu"
+            >
+              <HelpCircle className="h-4 w-4" />
+              Hướng dẫn JSON
             </Button>
             <Button
               type="button"
@@ -688,6 +757,130 @@ function AdminAiKnowledgeContent() {
         </DialogContent>
       </Dialog>
 
+      {/* JSON Format Guide Dialog */}
+      <Dialog open={importGuideOpen} onOpenChange={setImportGuideOpen}>
+        <DialogContent className="sm:max-w-2xl w-[95vw] max-h-[88vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-primary" />
+              Hướng dẫn chuẩn bị file JSON Import tri thức RAG
+            </DialogTitle>
+            <DialogDescription>
+              Định dạng chung dùng được cho mọi loại tri thức: văn bản luật, nghị định, thông tư, quy chuẩn biển báo
+              hoặc tài liệu ôn tập.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 text-xs leading-relaxed">
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
+              <div className="font-semibold text-foreground">1. Yêu cầu chung khi chuẩn bị file</div>
+              <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+                <li>
+                  Hỗ trợ mảng JSON <code className="rounded bg-muted px-1">[ &#123;...&#125;, &#123;...&#125; ]</code> hoặc
+                  object <code className="rounded bg-muted px-1">&#123; &quot;items&quot;: [ ... ] &#125;</code> (mã hóa UTF-8).
+                </li>
+                <li>
+                  Tối đa <span className="font-semibold text-foreground">500 đoạn / 1 lần import</span> (nếu dữ liệu
+                  lớn hơn, tách thành nhiều file; hệ thống tự bỏ qua đoạn trùng nếu bật chống trùng).
+                </li>
+                <li>
+                  Khi import, hệ thống tự tách chỉ mục từ khóa FTS và gọi Gemini{" "}
+                  <code className="rounded bg-muted px-1">batchEmbedContents</code> (20 đoạn/request) tạo vector 1024d.
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="font-semibold text-foreground">2. Quy chuẩn các trường dữ liệu</div>
+              <div className="overflow-hidden rounded-lg border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/50 text-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Trường</th>
+                      <th className="px-3 py-2 font-medium">Bắt buộc</th>
+                      <th className="px-3 py-2 font-medium">Mô tả &amp; Ví dụ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    <tr>
+                      <td className="px-3 py-2 font-mono">documentNumber</td>
+                      <td className="px-3 py-2 font-semibold text-destructive">Có</td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        Số hiệu văn bản hoặc mã nguồn (VD: <code className="bg-muted px-1">168/2024/NĐ-CP</code>,{" "}
+                        <code className="bg-muted px-1">QCVN 41:2024/BGTVT</code>).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-mono">documentTitle</td>
+                      <td className="px-3 py-2 font-semibold text-destructive">Có</td>
+                      <td className="px-3 py-2 text-muted-foreground">Tên văn bản hoặc tên nhóm tri thức.</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-mono">content</td>
+                      <td className="px-3 py-2 font-semibold text-destructive">Có</td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        Nội dung đầy đủ ngữ cảnh (từ <span className="font-medium text-foreground">10 đến 10.000</span> ký
+                        tự).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-mono">chapter / article / clause / point</td>
+                      <td className="px-3 py-2 text-muted-foreground">Không</td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        Phân cấp tài liệu (Chương/Nhóm, Điều/Mã biển, Khoản, Điểm — bỏ trống nếu không có).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-mono">validityStatus</td>
+                      <td className="px-3 py-2 text-muted-foreground">Không</td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        <code className="bg-muted px-1">VALID</code> (mặc định),{" "}
+                        <code className="bg-muted px-1">EXPIRED</code> hoặc{" "}
+                        <code className="bg-muted px-1">AMENDED</code>.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">3. File JSON mẫu dùng cho mọi loại tài liệu</span>
+                <div className="flex items-center gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={handleCopyImportTemplate} className="h-7 gap-1 text-xs">
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy mẫu
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={handleDownloadImportTemplate} className="h-7 gap-1 text-xs">
+                    <Download className="h-3.5 w-3.5" />
+                    Tải file mẫu (.json)
+                  </Button>
+                </div>
+              </div>
+              <pre className="max-h-56 overflow-auto rounded-lg border bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100">
+                {IMPORT_JSON_TEMPLATE}
+              </pre>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setImportGuideOpen(false)}>
+              Đóng
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setImportGuideOpen(false);
+                setImportOpen(true);
+              }}
+            >
+              Mở hộp thoại Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Import JSON Dialog */}
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -697,10 +890,19 @@ function AdminAiKnowledgeContent() {
               Import tri thức pháp luật từ file JSON
             </DialogTitle>
             <DialogDescription>
-              Tải lên file JSON (tối đa 500 đoạn/lần, ví dụ{" "}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">traffic_signs_rag_import.json</code>). Hệ thống tự
-              động gọi Gemini <code className="rounded bg-muted px-1 py-0.5 text-xs">batchEmbedContents</code> để sinh
-              vector 1024 chiều.
+              Tải lên file JSON (tối đa 500 đoạn/lần). Hệ thống tự động gọi Gemini{" "}
+              <code className="rounded bg-muted px-1 py-0.5 text-xs">batchEmbedContents</code> để sinh vector 1024
+              chiều.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setImportOpen(false);
+                  setImportGuideOpen(true);
+                }}
+                className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+              >
+                Xem hướng dẫn &amp; tải file mẫu
+              </button>
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -713,10 +915,20 @@ function AdminAiKnowledgeContent() {
               />
             </div>
             {importItems.length > 0 && (
-              <div className="rounded-lg border bg-emerald-50/60 p-3 text-xs text-emerald-900">
-                Đã đọc <span className="font-semibold">{importItems.length}</span> đoạn tri thức hợp lệ từ{" "}
-                <span className="font-medium">{importFileName}</span> (văn bản đầu:{" "}
-                <span className="font-medium">{importItems[0].documentNumber}</span>).
+              <div className="rounded-lg border bg-emerald-50/60 p-3 text-xs text-emerald-900 space-y-1">
+                <div>
+                  Đã đọc <span className="font-semibold">{importItems.length}</span> đoạn tri thức hợp lệ từ{" "}
+                  <span className="font-medium">{importFileName}</span> (văn bản đầu:{" "}
+                  <span className="font-medium">{importItems[0].documentNumber}</span>).
+                </div>
+                {importInvalidCount > 0 && (
+                  <div className="text-amber-800">
+                    Bỏ qua <span className="font-semibold">{importInvalidCount}</span> dòng thiếu{" "}
+                    <code className="bg-amber-100 px-1">documentNumber</code>,{" "}
+                    <code className="bg-amber-100 px-1">documentTitle</code> hoặc{" "}
+                    <code className="bg-amber-100 px-1">content &lt; 10</code> ký tự.
+                  </div>
+                )}
               </div>
             )}
             <label className="flex items-center gap-2 text-xs text-foreground">
