@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -102,6 +102,7 @@ function AdminAiKnowledgeContent() {
   const [importItems, setImportItems] = useState<CreateKnowledgeChunkRequest[]>([]);
   const [importInvalidCount, setImportInvalidCount] = useState(0);
   const [importSkipDuplicates, setImportSkipDuplicates] = useState(true);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [detailTarget, setDetailTarget] = useState<AdminKnowledgeChunk | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminKnowledgeChunk | null>(null);
   const [reembeddingId, setReembeddingId] = useState<string | null>(null);
@@ -232,6 +233,7 @@ function AdminAiKnowledgeContent() {
         );
       }
     },
+    onSettled: () => setElapsedSeconds(0),
     onError: (err) => toast.error(err instanceof Error ? err.message : "Lỗi khi tạo bù vector hàng loạt."),
   });
 
@@ -265,6 +267,7 @@ function AdminAiKnowledgeContent() {
       setImportItems([]);
       setImportInvalidCount(0);
     },
+    onSettled: () => setElapsedSeconds(0),
     onError: (err) => toast.error(err instanceof Error ? err.message : "Import tệp tri thức thất bại."),
   });
 
@@ -340,6 +343,16 @@ function AdminAiKnowledgeContent() {
     }
   };
 
+  const isLongTaskRunning = importMutation.isPending || backfillMutation.isPending;
+
+  useEffect(() => {
+    if (!isLongTaskRunning) return;
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isLongTaskRunning]);
+
   const docs = docsQuery.data ?? [];
   const totalChunksAll = docs.reduce((acc, d) => acc + d.totalChunks, 0);
   const totalValidAll = docs.reduce((acc, d) => acc + d.validChunks, 0);
@@ -409,16 +422,31 @@ function AdminAiKnowledgeContent() {
         }
       />
 
+      {/* Backfill Progress Banner */}
+      {backfillMutation.isPending && (
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 shadow-xs">
+          <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-amber-700" />
+          <div className="flex-1">
+            <div className="font-semibold">Đang gọi Gemini tạo bù vector 1024 chiều còn thiếu (tối đa 25 đoạn/lượt)...</div>
+            <div className="text-[11px] text-amber-800">
+              Vui lòng giữ nguyên tab trong giây lát. Đã chạy: {elapsedSeconds}s
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Document Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {docs.map((doc) => {
           const isAllExpired = doc.validChunks === 0 && doc.totalChunks > 0;
           return (
-            <div key={doc.documentNumber} className="flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-xs">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <Badge variant={isAllExpired ? "secondary" : "default"}>{doc.documentNumber}</Badge>
-                  <span className="text-xs font-medium text-muted-foreground">
+            <div key={doc.documentNumber} className="min-w-0 flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-xs">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                  <Badge variant={isAllExpired ? "secondary" : "default"} className="max-w-full whitespace-normal break-words text-left">
+                    {doc.documentNumber}
+                  </Badge>
+                  <span className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground">
                     {doc.embeddedChunks}/{doc.totalChunks} vector
                   </span>
                 </div>
@@ -878,8 +906,8 @@ function AdminAiKnowledgeContent() {
       </Dialog>
 
       {/* Import JSON Dialog */}
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="sm:max-w-lg">
+      <Dialog open={importOpen} onOpenChange={(open) => !importMutation.isPending && setImportOpen(open)}>
+        <DialogContent className="sm:max-w-lg w-[92vw]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Upload className="h-5 w-5 text-primary" />
@@ -891,11 +919,12 @@ function AdminAiKnowledgeContent() {
               chiều.{" "}
               <button
                 type="button"
+                disabled={importMutation.isPending}
                 onClick={() => {
                   setImportOpen(false);
                   setImportGuideOpen(true);
                 }}
-                className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+                className="font-medium text-primary underline underline-offset-2 hover:text-primary/80 disabled:opacity-50"
               >
                 Xem hướng dẫn &amp; tải file mẫu
               </button>
@@ -907,6 +936,7 @@ function AdminAiKnowledgeContent() {
               <Input
                 type="file"
                 accept=".json,application/json"
+                disabled={importMutation.isPending}
                 onChange={(e) => handleImportFileChange(e.target.files?.[0])}
               />
             </div>
@@ -931,23 +961,47 @@ function AdminAiKnowledgeContent() {
               <input
                 type="checkbox"
                 checked={importSkipDuplicates}
+                disabled={importMutation.isPending}
                 onChange={(e) => setImportSkipDuplicates(e.target.checked)}
                 className="h-4 w-4 rounded border-input"
               />
               Bỏ qua các đoạn đã tồn tại (chống trùng lặp khi chạy lại)
             </label>
+            {importMutation.isPending && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-xs text-blue-950 space-y-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-blue-600" />
+                  <span>
+                    Đang lưu {importItems.length} đoạn &amp; gọi Gemini tạo vector 1024d... ({elapsedSeconds}s)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-blue-200">
+                  <div className="h-full w-1/2 animate-pulse rounded-full bg-blue-600" />
+                </div>
+                <p className="text-[11px] text-blue-800">
+                  Hệ thống đang xử lý theo từng lô 20 đoạn (~10–25 giây cho 200+ đoạn). Vui lòng không đóng tab.
+                </p>
+              </div>
+            )}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setImportOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={importMutation.isPending}
+              onClick={() => setImportOpen(false)}
+            >
               Hủy
             </Button>
             <Button
               type="button"
               disabled={importItems.length === 0 || importMutation.isPending}
               onClick={() => importMutation.mutate()}
+              className="gap-1.5"
             >
+              {importMutation.isPending && <RefreshCw className="h-4 w-4 animate-spin" />}
               {importMutation.isPending
-                ? `Đang import & tạo vector (${importItems.length})...`
+                ? `Đang xử lý (${elapsedSeconds}s)...`
                 : `Import ${importItems.length > 0 ? `${importItems.length} đoạn` : ""}`}
             </Button>
           </DialogFooter>
