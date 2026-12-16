@@ -759,84 +759,80 @@ function AdminAiKnowledgeContent() {
 
       {/* JSON Format Guide Dialog */}
       <Dialog open={importGuideOpen} onOpenChange={setImportGuideOpen}>
-        <DialogContent className="sm:max-w-2xl w-[95vw] max-h-[88vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg w-[92vw] max-h-[82vh] overflow-y-auto overflow-x-hidden p-5">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <HelpCircle className="h-5 w-5 text-primary" />
-              Hướng dẫn chuẩn bị file JSON Import tri thức RAG
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <HelpCircle className="h-4 w-4 shrink-0 text-primary" />
+              <span>Hướng dẫn file JSON Import</span>
             </DialogTitle>
-            <DialogDescription>
-              Định dạng chung dùng được cho mọi loại tri thức: văn bản luật, nghị định, thông tư, quy chuẩn biển báo
-              hoặc tài liệu ôn tập.
+            <DialogDescription className="text-xs">
+              Dùng chung cho mọi loại tri thức: luật, nghị định, thông tư, biển báo hoặc tài liệu ôn tập.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 text-xs leading-relaxed">
-            <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
-              <div className="font-semibold text-foreground">1. Yêu cầu chung khi chuẩn bị file</div>
-              <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+          <div className="min-w-0 space-y-3 text-[11.5px] leading-relaxed">
+            <div className="rounded-lg border bg-muted/30 p-2.5 space-y-1">
+              <div className="font-semibold text-foreground">1. Yêu cầu chung</div>
+              <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground">
                 <li>
-                  Hỗ trợ mảng JSON <code className="rounded bg-muted px-1">[ &#123;...&#125;, &#123;...&#125; ]</code> hoặc
-                  object <code className="rounded bg-muted px-1">&#123; &quot;items&quot;: [ ... ] &#125;</code> (mã hóa UTF-8).
+                  Hỗ trợ mảng <code className="rounded bg-muted px-1">[ &#123;...&#125; ]</code> hoặc{" "}
+                  <code className="rounded bg-muted px-1">&#123; &quot;items&quot;: [...] &#125;</code> (UTF-8).
                 </li>
                 <li>
-                  Tối đa <span className="font-semibold text-foreground">500 đoạn / 1 lần import</span> (nếu dữ liệu
-                  lớn hơn, tách thành nhiều file; hệ thống tự bỏ qua đoạn trùng nếu bật chống trùng).
+                  Tối đa <span className="font-semibold text-foreground">500 đoạn / lần</span> (lớn hơn thì tách nhiều
+                  file; tự chống trùng).
                 </li>
                 <li>
-                  Khi import, hệ thống tự tách chỉ mục từ khóa FTS và gọi Gemini{" "}
-                  <code className="rounded bg-muted px-1">batchEmbedContents</code> (20 đoạn/request) tạo vector 1024d.
+                  Hệ thống tự tạo chỉ mục FTS và gọi Gemini{" "}
+                  <code className="rounded bg-muted px-1">batchEmbedContents</code> (20 đoạn/lô) sinh vector 1024d.
                 </li>
               </ul>
             </div>
 
             <div className="space-y-1.5">
-              <div className="font-semibold text-foreground">2. Quy chuẩn các trường dữ liệu</div>
+              <div className="font-semibold text-foreground">2. Các trường dữ liệu</div>
               <div className="overflow-hidden rounded-lg border">
-                <table className="w-full text-left text-xs">
+                <table className="w-full table-fixed text-left text-[11.5px]">
                   <thead className="bg-muted/50 text-foreground">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Trường</th>
-                      <th className="px-3 py-2 font-medium">Bắt buộc</th>
-                      <th className="px-3 py-2 font-medium">Mô tả &amp; Ví dụ</th>
+                      <th className="w-[34%] px-2.5 py-1.5 font-medium">Trường</th>
+                      <th className="w-[18%] px-2 py-1.5 font-medium">Bắt buộc</th>
+                      <th className="w-[48%] px-2.5 py-1.5 font-medium">Mô tả</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     <tr>
-                      <td className="px-3 py-2 font-mono">documentNumber</td>
-                      <td className="px-3 py-2 font-semibold text-destructive">Có</td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        Số hiệu văn bản hoặc mã nguồn (VD: <code className="bg-muted px-1">168/2024/NĐ-CP</code>,{" "}
-                        <code className="bg-muted px-1">QCVN 41:2024/BGTVT</code>).
+                      <td className="break-words px-2.5 py-1.5 font-mono">documentNumber</td>
+                      <td className="px-2 py-1.5 font-semibold text-destructive">Có</td>
+                      <td className="break-words px-2.5 py-1.5 text-muted-foreground">
+                        Số hiệu/mã nguồn (VD: <code className="bg-muted px-1">168/2024/NĐ-CP</code>)
                       </td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-mono">documentTitle</td>
-                      <td className="px-3 py-2 font-semibold text-destructive">Có</td>
-                      <td className="px-3 py-2 text-muted-foreground">Tên văn bản hoặc tên nhóm tri thức.</td>
+                      <td className="break-words px-2.5 py-1.5 font-mono">documentTitle</td>
+                      <td className="px-2 py-1.5 font-semibold text-destructive">Có</td>
+                      <td className="break-words px-2.5 py-1.5 text-muted-foreground">Tên văn bản hoặc chủ đề</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-mono">content</td>
-                      <td className="px-3 py-2 font-semibold text-destructive">Có</td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        Nội dung đầy đủ ngữ cảnh (từ <span className="font-medium text-foreground">10 đến 10.000</span> ký
-                        tự).
+                      <td className="break-words px-2.5 py-1.5 font-mono">content</td>
+                      <td className="px-2 py-1.5 font-semibold text-destructive">Có</td>
+                      <td className="break-words px-2.5 py-1.5 text-muted-foreground">
+                        Nội dung đầy đủ (<span className="font-medium text-foreground">10–10.000</span> ký tự)
                       </td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-mono">chapter / article / clause / point</td>
-                      <td className="px-3 py-2 text-muted-foreground">Không</td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        Phân cấp tài liệu (Chương/Nhóm, Điều/Mã biển, Khoản, Điểm — bỏ trống nếu không có).
+                      <td className="break-words px-2.5 py-1.5 font-mono">chapter, article, clause, point</td>
+                      <td className="px-2 py-1.5 text-muted-foreground">Không</td>
+                      <td className="break-words px-2.5 py-1.5 text-muted-foreground">
+                        Chương/Nhóm, Điều/Mã biển, Khoản, Điểm
                       </td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-mono">validityStatus</td>
-                      <td className="px-3 py-2 text-muted-foreground">Không</td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="break-words px-2.5 py-1.5 font-mono">validityStatus</td>
+                      <td className="px-2 py-1.5 text-muted-foreground">Không</td>
+                      <td className="break-words px-2.5 py-1.5 text-muted-foreground">
                         <code className="bg-muted px-1">VALID</code> (mặc định),{" "}
-                        <code className="bg-muted px-1">EXPIRED</code> hoặc{" "}
-                        <code className="bg-muted px-1">AMENDED</code>.
+                        <code className="bg-muted px-1">EXPIRED</code>, <code className="bg-muted px-1">AMENDED</code>
                       </td>
                     </tr>
                   </tbody>
@@ -844,21 +840,21 @@ function AdminAiKnowledgeContent() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-foreground">3. File JSON mẫu dùng cho mọi loại tài liệu</span>
-                <div className="flex items-center gap-2">
-                  <Button type="button" size="sm" variant="outline" onClick={handleCopyImportTemplate} className="h-7 gap-1 text-xs">
-                    <Copy className="h-3.5 w-3.5" />
+                <span className="font-semibold text-foreground">3. File JSON mẫu</span>
+                <div className="flex items-center gap-1.5">
+                  <Button type="button" size="sm" variant="outline" onClick={handleCopyImportTemplate} className="h-7 gap-1 px-2 text-[11px]">
+                    <Copy className="h-3 w-3" />
                     Copy mẫu
                   </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={handleDownloadImportTemplate} className="h-7 gap-1 text-xs">
-                    <Download className="h-3.5 w-3.5" />
+                  <Button type="button" size="sm" variant="outline" onClick={handleDownloadImportTemplate} className="h-7 gap-1 px-2 text-[11px]">
+                    <Download className="h-3 w-3" />
                     Tải file mẫu (.json)
                   </Button>
                 </div>
               </div>
-              <pre className="max-h-56 overflow-auto rounded-lg border bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100">
+              <pre className="max-h-40 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-lg border bg-slate-950 p-2.5 text-[10.5px] leading-relaxed text-slate-100">
                 {IMPORT_JSON_TEMPLATE}
               </pre>
             </div>
