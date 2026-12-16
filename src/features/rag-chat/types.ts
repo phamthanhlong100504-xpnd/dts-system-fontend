@@ -15,6 +15,8 @@ export interface RAGChatRequest {
   selectedAnswer?: string;
   licenseClass?: string;
   conversationHistory?: ChatTurnItem[];
+  imageBase64?: string;
+  imageMimeType?: string;
 }
 
 export interface LegalSourceItem {
@@ -89,6 +91,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
+  imageDataUrl?: string;
   sources?: LegalSourceItem[];
   questionDetail?: QuestionDetailItem;
   suggestedActions?: string[];

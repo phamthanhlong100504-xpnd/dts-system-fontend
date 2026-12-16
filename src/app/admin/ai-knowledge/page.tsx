@@ -12,6 +12,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Upload,
   XCircle,
 } from "lucide-react";
 import { RequireAdmin } from "@/components/require-admin";
@@ -21,11 +22,13 @@ import {
   createAdminKnowledgeChunk,
   deleteAdminKnowledgeChunk,
   fetchAdminKnowledgeDocuments,
+  importAdminKnowledgeChunks,
   reembedAdminKnowledgeChunk,
   searchAdminKnowledgeChunks,
   updateAdminChunkStatus,
   updateAdminDocumentStatus,
   type AdminKnowledgeChunk,
+  type CreateKnowledgeChunkRequest,
   type KnowledgeValidityStatus,
 } from "@/features/admin/ai-usage/ai-usage-service";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +68,10 @@ function AdminAiKnowledgeContent() {
   const [page, setPage] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFileName, setImportFileName] = useState("");
+  const [importItems, setImportItems] = useState<CreateKnowledgeChunkRequest[]>([]);
+  const [importSkipDuplicates, setImportSkipDuplicates] = useState(true);
   const [detailTarget, setDetailTarget] = useState<AdminKnowledgeChunk | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminKnowledgeChunk | null>(null);
   const [reembeddingId, setReembeddingId] = useState<string | null>(null);
@@ -208,6 +215,73 @@ function AdminAiKnowledgeContent() {
     onError: (err) => toast.error(err instanceof Error ? err.message : "Không thể xóa đoạn tri thức."),
   });
 
+  const importMutation = useMutation({
+    mutationFn: () => importAdminKnowledgeChunks(importItems, importSkipDuplicates),
+    onSuccess: (res) => {
+      invalidateKnowledge();
+      if (res.failedEmbeddings === 0) {
+        toast.success(
+          `Import xong: thêm ${res.inserted}/${res.totalSubmitted} đoạn (bỏ qua trùng ${res.skippedDuplicates}), đã tạo ${res.embedded} vector 1024d.`
+        );
+      } else {
+        toast.warning(
+          `Đã thêm ${res.inserted} đoạn, tạo ${res.embedded} vector, lỗi ${res.failedEmbeddings} vector${
+            res.lastError ? `: ${res.lastError}` : ""
+          }`
+        );
+      }
+      setImportOpen(false);
+      setImportFileName("");
+      setImportItems([]);
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Import tệp tri thức thất bại."),
+  });
+
+  const handleImportFileChange = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const parsed = JSON.parse(rawText);
+      const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : null;
+      if (!list || list.length === 0) {
+        toast.error("File JSON không hợp lệ hoặc không có phần tử nào.");
+        return;
+      }
+      const normalized: CreateKnowledgeChunkRequest[] = [];
+      for (const entry of list) {
+        if (
+          entry &&
+          typeof entry.documentNumber === "string" &&
+          typeof entry.documentTitle === "string" &&
+          typeof entry.content === "string" &&
+          entry.content.trim().length >= 10
+        ) {
+          normalized.push({
+            documentNumber: entry.documentNumber.trim(),
+            documentTitle: entry.documentTitle.trim(),
+            chapter: typeof entry.chapter === "string" ? entry.chapter : undefined,
+            article: typeof entry.article === "string" ? entry.article : undefined,
+            clause: typeof entry.clause === "string" ? entry.clause : undefined,
+            point: typeof entry.point === "string" ? entry.point : undefined,
+            content: entry.content.trim(),
+            validityStatus:
+              entry.validityStatus === "EXPIRED" || entry.validityStatus === "AMENDED"
+                ? entry.validityStatus
+                : "VALID",
+          });
+        }
+      }
+      if (normalized.length === 0) {
+        toast.error("Không tìm thấy đoạn tri thức hợp lệ (cần documentNumber, documentTitle, content >= 10 ký tự).");
+        return;
+      }
+      setImportFileName(file.name);
+      setImportItems(normalized);
+    } catch {
+      toast.error("Không đọc được file JSON. Vui lòng kiểm tra đúng định dạng JSON.");
+    }
+  };
+
   const docs = docsQuery.data ?? [];
   const totalChunksAll = docs.reduce((acc, d) => acc + d.totalChunks, 0);
   const totalValidAll = docs.reduce((acc, d) => acc + d.validChunks, 0);
@@ -247,6 +321,16 @@ function AdminAiKnowledgeContent() {
             >
               <RefreshCw className="h-4 w-4" />
               Làm mới
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="gap-1.5"
+            >
+              <Upload className="h-4 w-4" />
+              Import file JSON
             </Button>
             <Button type="button" size="sm" onClick={() => setCreateOpen(true)} className="gap-1.5">
               <Plus className="h-4 w-4" />
@@ -599,6 +683,64 @@ function AdminAiKnowledgeContent() {
               onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
             >
               {deleteMutation.isPending ? "Đang xóa..." : "Xóa vĩnh viễn"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Import JSON Dialog */}
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-primary" />
+              Import tri thức pháp luật từ file JSON
+            </DialogTitle>
+            <DialogDescription>
+              Tải lên file JSON (tối đa 500 đoạn/lần, ví dụ{" "}
+              <code className="rounded bg-muted px-1 py-0.5 text-xs">traffic_signs_rag_import.json</code>). Hệ thống tự
+              động gọi Gemini <code className="rounded bg-muted px-1 py-0.5 text-xs">batchEmbedContents</code> để sinh
+              vector 1024 chiều.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Chọn file JSON *</Label>
+              <Input
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => handleImportFileChange(e.target.files?.[0])}
+              />
+            </div>
+            {importItems.length > 0 && (
+              <div className="rounded-lg border bg-emerald-50/60 p-3 text-xs text-emerald-900">
+                Đã đọc <span className="font-semibold">{importItems.length}</span> đoạn tri thức hợp lệ từ{" "}
+                <span className="font-medium">{importFileName}</span> (văn bản đầu:{" "}
+                <span className="font-medium">{importItems[0].documentNumber}</span>).
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={importSkipDuplicates}
+                onChange={(e) => setImportSkipDuplicates(e.target.checked)}
+                className="h-4 w-4 rounded border-input"
+              />
+              Bỏ qua các đoạn đã tồn tại (chống trùng lặp khi chạy lại)
+            </label>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setImportOpen(false)}>
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              disabled={importItems.length === 0 || importMutation.isPending}
+              onClick={() => importMutation.mutate()}
+            >
+              {importMutation.isPending
+                ? `Đang import & tạo vector (${importItems.length})...`
+                : `Import ${importItems.length > 0 ? `${importItems.length} đoạn` : ""}`}
             </Button>
           </DialogFooter>
         </DialogContent>

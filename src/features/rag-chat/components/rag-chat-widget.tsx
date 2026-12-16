@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Bot,
   HelpCircle,
+  ImagePlus,
   Maximize2,
   RefreshCw,
   Send,
@@ -13,10 +14,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore, isAuthenticatedSelector, useHasHydrated } from "@/stores/auth-store";
 import { usesAdminHeaderChat } from "@/features/admin/foundation/admin-navigation";
+import { prepareChatImageAttachment, type PreparedChatImage } from "../image-upload";
 import { useRAGStore } from "../rag-store";
 import { shouldShowQuestionDetail, useRAGChat } from "../use-rag-chat";
 import { AiInstructorLauncher } from "./ai-instructor-launcher";
@@ -39,8 +42,10 @@ export function RAGChatWidget() {
   const autoPrompt = useRAGStore((state) => state.autoPrompt);
 
   const [inputText, setInputText] = useState("");
+  const [attachedImage, setAttachedImage] = useState<PreparedChatImage | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {
     messages,
@@ -105,10 +110,41 @@ export function RAGChatWidget() {
     if (headerChat) document.getElementById("admin-header-chat-toggle")?.focus();
   };
 
+  const handleAttachFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const prepared = await prepareChatImageAttachment(file);
+      setAttachedImage(prepared);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Không thể xử lý hình ảnh.");
+    }
+  };
+
+  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const imageItem = Array.from(e.clipboardData?.items ?? []).find((item) => item.type.startsWith("image/"));
+    if (imageItem) {
+      const file = imageItem.getAsFile();
+      if (file) {
+        e.preventDefault();
+        await handleAttachFile(file);
+      }
+    }
+  };
+
   const handleSend = () => {
-    if (!inputText.trim() || isLoading) return;
-    sendMessage(inputText);
+    if ((!inputText.trim() && !attachedImage) || isLoading) return;
+    sendMessage(
+      inputText,
+      attachedImage
+        ? {
+            imageBase64: attachedImage.base64,
+            imageMimeType: attachedImage.mimeType,
+            imageDataUrl: attachedImage.previewUrl,
+          }
+        : undefined
+    );
     setInputText("");
+    setAttachedImage(null);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -234,9 +270,18 @@ export function RAGChatWidget() {
                     }`}
                   >
                     {isUser ? (
-                      <p className="whitespace-pre-wrap leading-relaxed text-slate-800 text-xs">
-                        {msg.content}
-                      </p>
+                      <div className="space-y-1.5">
+                        {msg.imageDataUrl && (
+                          <img
+                            src={msg.imageDataUrl}
+                            alt="Ảnh đính kèm"
+                            className="max-h-40 rounded-xl border border-slate-200 object-contain"
+                          />
+                        )}
+                        <p className="whitespace-pre-wrap leading-relaxed text-slate-800 text-xs">
+                          {msg.content}
+                        </p>
+                      </div>
                     ) : (
                       <>
                         {/* Thẻ câu hỏi (chỉ hiện lần đầu cho mỗi câu hỏi, tránh lặp khi hỏi bồi) */}
@@ -307,18 +352,58 @@ export function RAGChatWidget() {
           {/* Ô nhập tin nhắn */}
           <div className="p-3 bg-white border-t border-slate-200 shrink-0">
             <AiLockedBanner quota={quota} compact />
+            {attachedImage && (
+              <div className="mb-2 flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 p-1.5 w-fit">
+                <img
+                  src={attachedImage.previewUrl}
+                  alt="Xem trước ảnh"
+                  className="h-10 w-10 rounded-lg object-cover border border-blue-200"
+                />
+                <span className="text-[11px] font-medium text-slate-700">Đã đính kèm ảnh</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachedImage(null)}
+                  aria-label="Gỡ ảnh đính kèm"
+                  className="rounded-full p-0.5 text-slate-500 hover:bg-white hover:text-red-600 cursor-pointer"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
             <div className="flex items-end gap-2 bg-slate-50 border border-slate-300 rounded-2xl p-1.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-100 transition-all">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  handleAttachFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                disabled={Boolean(quota?.aiLocked) || isLoading}
+                onClick={() => fileInputRef.current?.click()}
+                title="Đính kèm ảnh biển báo hoặc sa hình"
+                className="size-8 rounded-xl text-slate-600 hover:text-blue-700 hover:bg-blue-50 p-0 shrink-0 cursor-pointer"
+              >
+                <ImagePlus className="size-4" />
+              </Button>
               <textarea
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value.slice(0, 500))}
                 onKeyDown={handleKeyDown}
+                onPaste={handlePaste}
                 disabled={Boolean(quota?.aiLocked)}
                 placeholder={
                   quota?.aiLocked
                     ? "Tài khoản đang bị khóa AI..."
                     : contextType === "THEORY_QUESTION"
                       ? `Hỏi thêm về câu #${contextRefId}...`
-                      : "Hỏi về điều luật, mức phạt giao thông..."
+                      : "Hỏi hoặc dán/đính kèm ảnh biển báo..."
                 }
                 rows={1}
                 className="flex-1 bg-transparent border-none text-xs px-2 py-1.5 focus:outline-hidden resize-none max-h-24 text-slate-900 placeholder:text-slate-400 disabled:opacity-60"
@@ -327,7 +412,7 @@ export function RAGChatWidget() {
                 size="sm"
                 type="button"
                 onClick={handleSend}
-                disabled={!inputText.trim() || isLoading || Boolean(quota?.aiLocked)}
+                disabled={(!inputText.trim() && !attachedImage) || isLoading || Boolean(quota?.aiLocked)}
                 className="size-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-0 shrink-0 shadow-xs cursor-pointer"
               >
                 <Send className="size-3.5" />

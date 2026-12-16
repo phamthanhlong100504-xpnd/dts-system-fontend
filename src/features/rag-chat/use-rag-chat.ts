@@ -84,9 +84,16 @@ export function useRAGChat() {
   const sendMessage = useCallback(
     async (
       userText: string,
-      customContext?: { contextType?: RAGContextType; contextRefId?: string; selectedAnswer?: string }
+      customContext?: {
+        contextType?: RAGContextType;
+        contextRefId?: string;
+        selectedAnswer?: string;
+        imageBase64?: string;
+        imageMimeType?: string;
+        imageDataUrl?: string;
+      }
     ) => {
-      const text = userText.trim();
+      const text = userText.trim() || (customContext?.imageBase64 ? "Ảnh này là biển báo gì và ý nghĩa, quy định xử phạt thế nào?" : "");
       if (!text || isLoading) return;
 
       const activeContextType = customContext?.contextType ?? contextType;
@@ -100,6 +107,7 @@ export function useRAGChat() {
         role: "user",
         content: text,
         timestamp: new Date().toISOString(),
+        imageDataUrl: customContext?.imageDataUrl,
       };
 
       const recentHistory: ChatTurnItem[] = messagesRef.current
@@ -132,6 +140,8 @@ export function useRAGChat() {
               : undefined,
           licenseClass: selectedLicense,
           conversationHistory: recentHistory.length > 0 ? recentHistory : undefined,
+          imageBase64: customContext?.imageBase64,
+          imageMimeType: customContext?.imageMimeType,
         });
 
         const assistantMsg: ChatMessage = {
