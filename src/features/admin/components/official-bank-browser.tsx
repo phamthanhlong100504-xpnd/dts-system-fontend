@@ -4,7 +4,7 @@ import { adminStatusLabel } from "@/features/admin/foundation/admin-ui-labels";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, History, Info, Loader2, Pencil, RefreshCw, Search } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, HelpCircle, History, Info, Loader2, Pencil, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import { useAdminAccess } from "../foundation/admin-access-provider";
 import { AdminPageState } from "../foundation/components/admin-page-state";
 import { adminFailure } from "../foundation/admin-errors";
 import { CsvQuestionImportDialog } from "./csv-question-import-dialog";
+import { QuestionImportGuideDialog } from "./question-import-guide-dialog";
 import styles from "@/features/admin/questions/admin-questions.module.css";
 
 interface Props {
@@ -75,6 +76,7 @@ export function OfficialBankBrowser({
   const [selectedLicense, setSelectedLicense] = useState<string | null>(null);
   const [selectedBankVersion, setSelectedBankVersion] = useState<string | null>(null);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const defaultLicense = catalog.data?.find((item) => item.code === "A")?.code ?? catalog.data?.[0]?.code ?? "";
   const license = selectedLicense ?? defaultLicense;
@@ -314,15 +316,28 @@ export function OfficialBankBrowser({
               <p className={refined ? styles.browserDescription : "mt-1 text-sm text-muted-foreground"}>
                 {view === "chapters"
                   ? "Xem chương và câu hỏi theo từng hạng GPLX."
-                  : "Sửa từng câu theo phiên bản riêng hoặc nhập hàng loạt từ CSV để đồng bộ dữ liệu sang Practice."}
+                  : "Sửa từng câu theo phiên bản riêng hoặc nhập hàng loạt từ JSON / CSV để đồng bộ dữ liệu sang Practice."}
               </p>
             </div>}
             <div className="flex flex-wrap items-center gap-2">
               {canCreate && (
-                <Button type="button" size="sm" variant={questionsView ? "default" : "outline"} onClick={() => setCsvOpen(true)} className="gap-1.5">
-                  <FileSpreadsheet className="size-4" />
-                  Nhập CSV
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setGuideOpen(true)}
+                    className="gap-1.5"
+                    title="Xem hướng dẫn định dạng file JSON/CSV và tải file mẫu"
+                  >
+                    <HelpCircle className="size-4" />
+                    Hướng dẫn nhập
+                  </Button>
+                  <Button type="button" size="sm" variant={questionsView ? "default" : "outline"} onClick={() => setCsvOpen(true)} className="gap-1.5">
+                    <FileSpreadsheet className="size-4" />
+                    Nhập JSON / CSV
+                  </Button>
+                </>
               )}
               {canUpdate && (
                 <Button
@@ -754,10 +769,18 @@ export function OfficialBankBrowser({
         )
       )}
 
+      <QuestionImportGuideDialog
+        mode="OFFICIAL"
+        open={guideOpen}
+        onOpenChange={setGuideOpen}
+        onOpenImport={() => setCsvOpen(true)}
+      />
+
       <CsvQuestionImportDialog
         mode="OFFICIAL"
         open={csvOpen}
         onOpenChange={setCsvOpen}
+        onOpenGuide={() => setGuideOpen(true)}
         suggestedBankVersion={suggestNextVersion(availableBankVersions)}
         onImported={(res) => {
           clearOfficialBankBrowserCache();
