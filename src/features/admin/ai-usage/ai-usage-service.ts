@@ -106,6 +106,15 @@ export interface BackfillEmbeddingResult {
   lastError?: string | null;
 }
 
+export interface ImportKnowledgeResult {
+  totalSubmitted: number;
+  inserted: number;
+  skippedDuplicates: number;
+  embedded: number;
+  failedEmbeddings: number;
+  lastError?: string | null;
+}
+
 export interface AdminKnowledgeChunkPage {
   page: number;
   size: number;
@@ -293,6 +302,22 @@ export async function deleteAdminKnowledgeChunk(chunkId: string): Promise<void> 
     await adminRagClient.delete(`/knowledge/chunks/${chunkId}`);
   } catch (error) {
     throw extractAdminRagError(error, "Không thể xóa đoạn tri thức.");
+  }
+}
+
+export async function importAdminKnowledgeChunks(
+  items: CreateKnowledgeChunkRequest[],
+  skipDuplicates = true
+): Promise<ImportKnowledgeResult> {
+  try {
+    const res = await adminRagClient.post<ImportKnowledgeResult>(
+      "/knowledge/chunks/import",
+      { items, skipDuplicates },
+      { timeout: 120_000 }
+    );
+    return res.data;
+  } catch (error) {
+    throw extractAdminRagError(error, "Không thể import tệp tri thức pháp luật.");
   }
 }
 
