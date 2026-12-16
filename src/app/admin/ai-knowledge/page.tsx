@@ -65,6 +65,7 @@ function AdminAiKnowledgeContent() {
   const [page, setPage] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [detailTarget, setDetailTarget] = useState<AdminKnowledgeChunk | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminKnowledgeChunk | null>(null);
   const [reembeddingId, setReembeddingId] = useState<string | null>(null);
   const [docTitle, setDocTitle] = useState("");
@@ -414,20 +415,20 @@ function AdminAiKnowledgeContent() {
           </div>
         </div>
 
-        <Table>
+        <Table className="lg:table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[210px]">Văn bản / Điều khoản</TableHead>
+              <TableHead className="w-[175px]">Văn bản / Điều khoản</TableHead>
               <TableHead>Nội dung tri thức</TableHead>
-              <TableHead className="w-[110px]">Vector</TableHead>
-              <TableHead className="w-[120px]">Trạng thái</TableHead>
-              <TableHead className="w-[260px] text-right">Thao tác</TableHead>
+              <TableHead className="w-[95px]">Vector</TableHead>
+              <TableHead className="w-[100px]">Trạng thái</TableHead>
+              <TableHead className="w-[215px] text-right">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {(chunkPage?.items ?? []).map((item) => (
               <TableRow key={item.id}>
-                <TableCell className="align-top text-xs">
+                <TableCell className="whitespace-normal break-words align-top text-xs">
                   <div className="font-semibold text-foreground">{item.documentNumber}</div>
                   <div className="text-muted-foreground">
                     {[
@@ -440,8 +441,18 @@ function AdminAiKnowledgeContent() {
                       .join(" • ") || "Chung"}
                   </div>
                 </TableCell>
-                <TableCell className="text-xs leading-relaxed text-foreground">
-                  <p className="line-clamp-3">{item.content}</p>
+                <TableCell className="whitespace-normal break-words align-top text-xs leading-relaxed text-foreground">
+                  <button
+                    type="button"
+                    onClick={() => setDetailTarget(item)}
+                    className="group w-full rounded-md text-left transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    title="Bấm để xem toàn bộ nội dung điều khoản"
+                  >
+                    <p className="line-clamp-2 break-words">{item.content}</p>
+                    <span className="mt-1 inline-block text-[11px] font-medium text-primary/80 group-hover:underline">
+                      Xem đầy đủ
+                    </span>
+                  </button>
                 </TableCell>
                 <TableCell className="align-top text-xs">
                   {item.hasGeminiEmbedding ? (
@@ -508,6 +519,53 @@ function AdminAiKnowledgeContent() {
         </Table>
       </div>
 
+      {/* Full Content Detail Dialog */}
+      <Dialog open={detailTarget !== null} onOpenChange={(open) => !open && setDetailTarget(null)}>
+        <DialogContent className="sm:max-w-2xl w-[95vw] max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2">
+              <BookOpen className="h-5 w-5 text-primary" />
+              <span>{detailTarget?.documentNumber}</span>
+              {detailTarget && (
+                <Badge variant={detailTarget.validityStatus === "VALID" ? "default" : "secondary"}>
+                  {detailTarget.validityStatus}
+                </Badge>
+              )}
+              {detailTarget && (
+                <Badge variant="outline">
+                  {detailTarget.hasGeminiEmbedding ? "Vector 1024d" : "Chưa có vector"}
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-left">
+              {detailTarget?.documentTitle}
+              {detailTarget && (
+                <span className="mt-1 block text-xs font-medium text-foreground">
+                  {[
+                    detailTarget.chapter ? `Chương ${detailTarget.chapter}` : null,
+                    detailTarget.article ? `Điều ${detailTarget.article}` : null,
+                    detailTarget.clause ? `Khoản ${detailTarget.clause}` : null,
+                    detailTarget.point ? `Điểm ${detailTarget.point}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" • ") || "Nội dung chung"}
+                </span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {detailTarget && (
+            <div className="max-h-[55vh] overflow-y-auto rounded-lg border bg-muted/30 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+              {detailTarget.content}
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDetailTarget(null)}>
+              Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent className="sm:max-w-md">
@@ -548,7 +606,7 @@ function AdminAiKnowledgeContent() {
 
       {/* Add Chunk Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-3xl w-[95vw] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-primary" />
@@ -563,34 +621,51 @@ function AdminAiKnowledgeContent() {
               e.preventDefault();
               createMutation.mutate();
             }}
-            className="space-y-3"
+            className="space-y-4"
           >
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Số hiệu văn bản *</Label>
                 <Input required placeholder="VD: 168/2024/NĐ-CP" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
               </div>
               <div className="space-y-1.5">
                 <Label>Tên văn bản *</Label>
-                <Input required placeholder="Nghị định xử phạt..." value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
+                <Input required placeholder="Nghị định xử phạt vi phạm..." value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
               </div>
             </div>
-            <div className="grid grid-cols-4 gap-2">
-              <Input placeholder="Chương" value={chapter} onChange={(e) => setChapter(e.target.value)} />
-              <Input placeholder="Điều" value={article} onChange={(e) => setArticle(e.target.value)} />
-              <Input placeholder="Khoản" value={clause} onChange={(e) => setClause(e.target.value)} />
-              <Input placeholder="Điểm" value={point} onChange={(e) => setPoint(e.target.value)} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Chương</Label>
+                <Input placeholder="VD: II" value={chapter} onChange={(e) => setChapter(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Điều</Label>
+                <Input placeholder="VD: 7" value={article} onChange={(e) => setArticle(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Khoản</Label>
+                <Input placeholder="VD: 1" value={clause} onChange={(e) => setClause(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Điểm</Label>
+                <Input placeholder="VD: a" value={point} onChange={(e) => setPoint(e.target.value)} />
+              </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Nội dung điều khoản *</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label>Nội dung điều khoản *</Label>
+                <span className="text-xs text-muted-foreground">
+                  {content.length} / 10.000 ký tự (tối thiểu 10)
+                </span>
+              </div>
               <textarea
                 required
                 minLength={10}
-                rows={5}
+                rows={9}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Nhập nội dung đầy đủ bảo toàn ngữ cảnh Chương/Điều/Khoản..."
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="min-h-[220px] w-full resize-y rounded-md border bg-background px-3.5 py-2.5 text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
             <DialogFooter>
