@@ -13,6 +13,8 @@ import {
   triggerKafkaBackfillApi,
   fetchBankVersionsApi,
   importBulkQuestionsApi,
+  activateBankVersionApi,
+  deleteBankVersionApi,
   fetchAdminQuestions,
   fetchAdminQuestionDetail,
   CreateQuestionPayload,
@@ -148,6 +150,35 @@ export function useBulkImportQuestions() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "chapters"] });
+      await queryClient.invalidateQueries({ queryKey: ["license", "catalog"] });
+    },
+  });
+}
+
+export function useActivateBankVersion() {
+  const queryClient = useQueryClient();
+  return useAdminMutation("questions", "update", {
+    mutationFn: (bankVersion: string) => activateBankVersionApi(bankVersion),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin", "bank-versions"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "chapters"] });
+      await queryClient.invalidateQueries({ queryKey: ["license", "catalog"] });
+    },
+  });
+}
+
+export function useDeleteBankVersion() {
+  const queryClient = useQueryClient();
+  return useAdminMutation("questions", "delete", {
+    mutationFn: (bankVersion: string) => deleteBankVersionApi(bankVersion),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin", "bank-versions"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "official-bank-page"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "chapters"] });
+      await queryClient.invalidateQueries({ queryKey: ["license", "catalog"] });
     },
   });
 }
