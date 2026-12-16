@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Search, Pencil, Trash2, Loader2, Ellipsis, CheckCircle2, GitBranch, Archive, FileSpreadsheet } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Ellipsis, CheckCircle2, GitBranch, Archive, FileSpreadsheet, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OfficialBankBrowser } from "@/features/admin/components/official-bank-browser";
 import { CsvQuestionImportDialog } from "@/features/admin/components/csv-question-import-dialog";
+import { QuestionImportGuideDialog } from "@/features/admin/components/question-import-guide-dialog";
 import { ChaptersWorkspace } from "@/features/admin/questions/chapters-workspace";
 import { AdminCan, useAdminAccess } from "@/features/admin/foundation/admin-access-provider";
 import { AdminPageState } from "@/features/admin/foundation/components/admin-page-state";
@@ -63,6 +64,7 @@ function AdminQuestionsPageContent() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [csvCustomOpen, setCsvCustomOpen] = useState(false);
+  const [customGuideOpen, setCustomGuideOpen] = useState(false);
 
   const { data: questions = [], isLoading, isError: questionsError } = useAdminQuestions();
   const deleteMutation = useDeleteQuestion();
@@ -192,8 +194,17 @@ function AdminQuestionsPageContent() {
               <Button asChild size="sm">
                 <Link href="/admin/questions/create"><Plus aria-hidden="true" />Tạo câu hỏi</Link>
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setCustomGuideOpen(true)}
+                title="Xem hướng dẫn định dạng file JSON/CSV và tải file mẫu"
+              >
+                <HelpCircle aria-hidden="true" />Hướng dẫn nhập
+              </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setCsvCustomOpen(true)}>
-                <FileSpreadsheet aria-hidden="true" />Nhập CSV
+                <FileSpreadsheet aria-hidden="true" />Nhập JSON / CSV
               </Button>
             </div>
           </AdminCan>
@@ -362,10 +373,18 @@ function AdminQuestionsPageContent() {
         )}
       </Tabs>
 
+      <QuestionImportGuideDialog
+        mode="CUSTOM"
+        open={customGuideOpen}
+        onOpenChange={setCustomGuideOpen}
+        onOpenImport={() => setCsvCustomOpen(true)}
+      />
+
       <CsvQuestionImportDialog
         mode="CUSTOM"
         open={csvCustomOpen}
         onOpenChange={setCsvCustomOpen}
+        onOpenGuide={() => setCustomGuideOpen(true)}
       />
     </div>
   );
