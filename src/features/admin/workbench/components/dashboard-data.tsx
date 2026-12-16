@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BookOpen, CheckCircle2, ClipboardCheck, RefreshCcw, Users, Video } from "lucide-react";
+import { ArrowUpRight, BookOpen, RefreshCcw, Users, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAdminAccess } from "../../foundation/admin-access-provider";
 import { canReadAdminPage } from "../../foundation/admin-access";
@@ -74,8 +74,6 @@ export function DashboardData({ sourceOverride }: { sourceOverride?: OperationsS
 
   const highlights = [
     { id: "accounts", percent: false, label: "Tài khoản", value: metricValue(reports.accounts, "accounts"), note: "Tất cả trạng thái", icon: Users },
-    { id: "completed", percent: false, label: "Lượt thi hoàn thành", value: metricValue(reports.exams, "completed"), note: "30 ngày gần nhất", icon: ClipboardCheck },
-    { id: "passRate", label: "Tỷ lệ thi đạt", value: metricValue(reports.exams, "passRate"), percent: true, note: "30 ngày gần nhất", icon: CheckCircle2 },
     { id: "theory", percent: false, label: "Học viên ôn lý thuyết", value: metricValue(reports.learning, "tLearn"), note: "30 ngày gần nhất", icon: BookOpen },
   ];
 
