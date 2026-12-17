@@ -13,6 +13,7 @@ import {useAdminAccess} from '../foundation/admin-access-provider';
 import {AdminPageState} from '../foundation/components/admin-page-state';
 import {useLicenseCatalog} from '@/features/license/use-license';
 import {getMatrix} from './read-api';
+import {standardProfile, standardRequest, matrixDifference} from './preset-matrix';
 import type {PresetDetail} from './read-contract';
 import {
  createPreset,
@@ -239,19 +240,35 @@ function PresetWorkflowContent({value,statusLabel}:{value:PresetDetail;statusLab
   }
  }
 
- const fillFromMatrix = () => {
-  if(!matrix.data||!builderChapters.data)return;
-  const nextCounts:Record<string,number>={};
-  const nextAll:Record<string,boolean>={};
-  for(const ch of builderChapters.data){
-   const quota=matrix.data.chapterQuotas[String(ch.chapterNumber)];
-   if(typeof quota==='number'&&quota>0&&ch.availableCount>0){
-    nextCounts[ch.key]=Math.min(quota,ch.availableCount);
+ const standard=matrix.isError?null:standardProfile(matrix.data,item);
+ const difference=standard?matrixDifference(value,standard):null;
+ const matrixStatus=changedQuestions||edited
+  ?'Lưu thay đổi để đối chiếu lại với ma trận chuẩn.'
+  :!standard
+   ?'Chưa đối chiếu được với ma trận chuẩn.'
+   :difference?'Chưa khớp ma trận chuẩn. '+difference:'Khớp ma trận chuẩn hạng '+item.licenseClass+'.';
+
+ function handleStandard(){
+  if(!standard||!write('update')||busy||matrix.isFetching)return;
+  const {totalQuestions,durationMinutes}=standard.matrix;
+  const warning=changedQuestions?' Các thay đổi câu hỏi chưa lưu sẽ bị bỏ.':'';
+  if(!window.confirm('Thay toàn bộ câu hỏi trong bản nháp bằng '+totalQuestions+
+    ' câu chuẩn hạng '+item.licenseClass+' và đặt thời gian '+durationMinutes+' phút?'+warning))return;
+  void perform('Tạo đề theo ma trận',async()=>{
+   const detail=await pickRandomPresetQuestions(who,id,standardRequest(standard));
+   setSelection(null);
+   setAddedQuestions({});
+   setValidation(null);
+   setFields(current=>({...current,duration:undefined}));
+   const mismatch=matrixDifference(detail,standard);
+   if(mismatch){
+    qc.setQueryData(['admin','admin04','practice-detail',who,id],detail);
+    await qc.invalidateQueries({queryKey:['admin','admin04','practice']});
+    throw Error('Bản nháp đã thay đổi. '+mismatch+' Hãy kiểm tra trước khi công bố.');
    }
-  }
-  setChapterCounts(nextCounts);
-  setChapterAll(nextAll);
- };
+   return detail;
+  });
+ }
 
  const handlePickRandom = () => {
   const chapters=(builderChapters.data??[])
@@ -262,6 +279,7 @@ function PresetWorkflowContent({value,statusLabel}:{value:PresetDetail;statusLab
     count:chapterAll[ch.key]?null:(chapterCounts[ch.key]??0),
     selectAll:Boolean(chapterAll[ch.key])
    }));
+  if(!write('update')||busy)return;
   if(chapters.length===0){
    toast.error('Hãy nhập số lượng câu hoặc chọn ít nhất một chương.');
    return;
@@ -416,18 +434,42 @@ function PresetWorkflowContent({value,statusLabel}:{value:PresetDetail;statusLab
       </Button>
      </div>
      <details className={styles.disclosure}>
-      <summary className={styles.disclosureSummary}><Shuffle aria-hidden="true" /> Bốc câu theo chương <ChevronDown aria-hidden="true" /></summary>
-      <div className="space-y-4 px-4 pb-4">
-       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-         <p className="text-sm text-muted-foreground">Chọn số lượng câu muốn lấy ở từng chương hoặc chọn hàng loạt toàn bộ chương, sau đó tinh chỉnh bên dưới.</p>
+      <summary className={styles.disclosureSummary}><Sparkles aria-hidden="true" /> Tạo đề theo ma trận chuẩn <ChevronDown aria-hidden="true" /></summary>
+      <div className="space-y-3 px-4 pb-4 text-sm">
+       {matrix.isPending ? <p role="status">Đang tải ma trận hạng {item.licenseClass}…</p> : !standard ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+         <p role="status">{matrix.isError?'Không tải được ma trận.':'Ma trận chưa tương thích với bản nháp này.'} Bạn vẫn có thể chọn câu theo chương.</p>
+         <Button type="button" size="sm" variant="outline" disabled={matrix.isFetching||Boolean(busy)} onClick={()=>void matrix.refetch()}>Tải lại</Button>
         </div>
-        {matrix.data && (
-         <Button type="button" size="sm" variant="outline" onClick={fillFromMatrix} className="gap-1.5">
-          <Sparkles className="size-4" /> Điền gợi ý theo chuẩn hạng {item.licenseClass}
-         </Button>
-        )}
-       </div>
+       ) : (
+        <>
+         <p className="font-semibold">Hạng {item.licenseClass} · {standard.matrix.totalQuestions} câu · {standard.matrix.durationMinutes} phút</p>
+         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {standard.quotas.map(group=>(
+           <div key={group.key} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
+            <dt>{group.label}</dt><dd className="whitespace-nowrap font-semibold tabular-nums">{group.count} câu</dd>
+           </div>
+          ))}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-primary">
+           <dt>Điểm liệt</dt><dd className="font-semibold">1 câu</dd>
+          </div>
+         </dl>
+         <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-xl text-muted-foreground">Câu điểm liệt được chọn riêng. Tạo đề sẽ thay toàn bộ câu hỏi và thời gian của bản nháp.</p>
+          <Button type="button" className="gap-2" disabled={!write('update')||Boolean(busy)||matrix.isFetching} onClick={handleStandard}>
+           {busy==='Tạo đề theo ma trận'?<Loader2 className="size-4 animate-spin" aria-hidden="true"/>:<Sparkles className="size-4" aria-hidden="true"/>}
+           Tạo đề chuẩn hạng {item.licenseClass}
+          </Button>
+         </div>
+        </>
+       )}
+      </div>
+     </details>
+
+     <details className={styles.disclosure}>
+      <summary className={styles.disclosureSummary}><Shuffle aria-hidden="true" /> Bốc câu tùy chỉnh theo chương <ChevronDown aria-hidden="true" /></summary>
+      <div className="space-y-4 px-4 pb-4">
+       <p className="text-sm text-muted-foreground">Nhập số câu hoặc chọn tất cả câu của từng chương. Chế độ này không tự chọn riêng câu điểm liệt.</p>
 
        {builderChapters.isPending ? <p className="text-sm">Đang tải danh sách chương đã đồng bộ...</p> : builderChapters.isError ? <p role="alert" className="text-sm text-destructive">{errorText(builderChapters.error)}</p> : (
         <div className="space-y-3">
@@ -459,7 +501,7 @@ function PresetWorkflowContent({value,statusLabel}:{value:PresetDetail;statusLab
          </div>
          <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2 text-sm">
-           <input type="checkbox" checked={replaceOnRandom} onChange={e=>setReplaceOnRandom(e.target.checked)} />
+           <input type="checkbox" disabled={!write('update')||Boolean(busy)} checked={replaceOnRandom} onChange={e=>setReplaceOnRandom(e.target.checked)} />
            Thay thế toàn bộ danh sách câu hiện tại của bản nháp
           </label>
           <Button type="button" disabled={!write('update')||Boolean(busy)} onClick={handlePickRandom} className="gap-2">
@@ -539,13 +581,14 @@ function PresetWorkflowContent({value,statusLabel}:{value:PresetDetail;statusLab
     <section className="space-y-3 rounded-2xl border bg-card p-5">
      <h2 className="text-lg font-semibold">Kiểm tra và công bố</h2>
      <p className="text-sm text-muted-foreground">{changedQuestions||edited?"Lưu các thay đổi trước khi kiểm tra hoặc công bố.":"Kiểm tra bộ đề trước khi công bố cho học viên."}</p>
+     <p role="status" className="text-sm font-medium">{matrixStatus}</p>
      <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={!write('update')||Boolean(busy)||changedQuestions||edited} onClick={()=>void perform('Kiểm tra bộ đề',async()=>{const r=await validatePreset(who,id);setValidation(r);return r;})}>Kiểm tra bộ đề</Button>
       {write('publish')&&!hasAffected&&(
-       <Button disabled={Boolean(busy)||changedQuestions||edited||selected.length===0} onClick={()=>{if(!window.confirm('Công bố bộ đề này cho học viên sử dụng? Các phiên bản cũ cùng mã logic sẽ tự chuyển sang Lưu trữ (vẫn giữ nguyên tiến độ lịch sử).'))return;void perform('Công bố bộ đề',()=>publishPreset(who,id));}}>Công bố bộ đề</Button>
+       <Button disabled={Boolean(busy)||changedQuestions||edited||selected.length===0} onClick={()=>{if(!window.confirm(matrixStatus+'\nCông bố bộ đề này cho học viên sử dụng? Các phiên bản cũ cùng mã logic sẽ tự chuyển sang Lưu trữ (vẫn giữ nguyên tiến độ lịch sử).'))return;void perform('Công bố bộ đề',()=>publishPreset(who,id));}}>Công bố bộ đề</Button>
       )}
      </div>
-     {validation&&<p className="text-sm" role="status">Kết quả kiểm tra: {validation.valid?'Hợp lệ':'Chưa hợp lệ'} · {validation.totalQuestions} câu · {validation.criticalQuestionCount} câu điểm liệt</p>}
+     {validation&&<p className="text-sm" role="status">Kiểm tra điều kiện chung: {validation.valid?'Hợp lệ':'Chưa hợp lệ'} · {validation.totalQuestions} câu · {validation.criticalQuestionCount} câu điểm liệt</p>}
     </section>
    </>
   )}

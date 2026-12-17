@@ -58,7 +58,9 @@ export async function savePresetQuestions(actorId:string,id:string,expectedRevis
 export async function pickRandomPresetQuestions(
   actorId:string,
   id:string,
-  request:{chapters:Array<{chapterId:string|null;chapter:number|null;count:number|null;selectAll:boolean}>;replaceExisting:boolean;durationMinutes?:number}
+  request:
+    | {standardMatrix:true;replaceExisting:true;chapters:[];durationMinutes:number}
+    | {standardMatrix?:false;chapters:Array<{chapterId:string|null;chapter:number|null;count:number|null;selectAll:boolean}>;replaceExisting:boolean;durationMinutes?:number}
 ):Promise<PresetDetail>{
   const verify=actor(actorId);
   const data=await practiceApi.post<unknown>(`${root}/${idOk(id)}/pick-random`,request);
