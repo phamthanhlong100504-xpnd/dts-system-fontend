@@ -11,11 +11,13 @@ FROM node:22-alpine AS builder
 # (mở rộng ${ARG} thành chuỗi rỗng → destination bake thành relative /api/:path* → 404).
 # Truyền qua --build-arg trong deploy.yml; default = internal Docker network URLs.
 ARG GATEWAY_API_URL=http://103.20.96.56:8888
+ARG AI_SERVICE_URL=http://103.20.96.85:8091
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV GATEWAY_API_URL=${GATEWAY_API_URL}
+ENV AI_SERVICE_URL=${AI_SERVICE_URL}
 RUN npm run build
 
 # Stage 3: runner (standalone)

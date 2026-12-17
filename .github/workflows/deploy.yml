@@ -33,6 +33,14 @@ jobs:
           docker push $IMAGE:latest
           docker push $IMAGE:${{ github.sha }}
 
+      - name: Build and Push AWS Standalone Proxy Image
+        run: |
+          docker build \
+            --build-arg GATEWAY_API_URL=http://gateway-service:8888 \
+            --build-arg AI_SERVICE_URL=http://dts-learning-intelligence:8091 \
+            -t $IMAGE:aws .
+          docker push $IMAGE:aws
+
       - name: Prepare docker-compose payload
         id: compose
         run: |
