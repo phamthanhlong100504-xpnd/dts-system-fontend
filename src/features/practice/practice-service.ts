@@ -457,7 +457,7 @@ export async function getExamResult(examId: string) {
 
 export async function retryExam(examId: string) {
   const data = await practiceApi.post<unknown>(
-    `/v1/exams/${examId}/retry`
+    `/v1/exams/${examId}/retry?currentPolicy=true`
   );
 
   return data as ExamSessionResponse;
