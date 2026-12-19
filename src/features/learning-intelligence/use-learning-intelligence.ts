@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchLearnerProfile,
   fetchWeakestSimulationPlaylist,
+  MP4_BANK,
   fetchDueReviews,
   fetchAdaptiveRecommendations,
   createStudyPlan,
@@ -10,8 +11,8 @@ import {
 export const learningIntelligenceKeys = {
   all: ["learning-intelligence"] as const,
   profile: (licenseClass: string) => [...learningIntelligenceKeys.all, "profile", licenseClass] as const,
-  simPlaylist: (licenseClass: string, limit: number) =>
-    [...learningIntelligenceKeys.all, "sim-playlist", licenseClass, limit] as const,
+  simPlaylist: (userId: string, licenseClass: string, limit: number) =>
+    [...learningIntelligenceKeys.all, "sim-playlist", userId, licenseClass, MP4_BANK, limit] as const,
   dueReviews: (licenseClass: string) => [...learningIntelligenceKeys.all, "due-reviews", licenseClass] as const,
   recommendations: (licenseClass: string, limit: number) =>
     [...learningIntelligenceKeys.all, "recommendations", licenseClass, limit] as const,
@@ -26,10 +27,11 @@ export function useLearnerProfile(licenseClass = "B2") {
   });
 }
 
-export function useWeakestSimulationPlaylist(licenseClass = "B2", limit = 10) {
+export function useWeakestSimulationPlaylist(userId: string, licenseClass: string, enabled: boolean, limit = 10) {
   return useQuery({
-    queryKey: learningIntelligenceKeys.simPlaylist(licenseClass, limit),
-    queryFn: () => fetchWeakestSimulationPlaylist(licenseClass, limit),
+    queryKey: learningIntelligenceKeys.simPlaylist(userId, licenseClass, limit),
+    enabled,
+    queryFn: () => fetchWeakestSimulationPlaylist(userId, licenseClass, limit),
     staleTime: 60 * 1000,
     retry: 1,
   });

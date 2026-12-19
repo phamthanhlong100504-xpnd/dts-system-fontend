@@ -2,6 +2,10 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useMe } from "@/features/auth/use-auth";
+import { useLicenseByCode } from "@/features/license/use-license";
+import { useSimulationCanLearn } from "@/features/simulations/simulation-access";
+import { MP4_BANK } from "../learning-intelligence-service";
 import {
   useLearnerProfile,
   useWeakestSimulationPlaylist,
@@ -43,7 +47,14 @@ export function AdaptiveDashboard() {
 
   // Queries
   const profileQuery = useLearnerProfile(selectedLicense);
-  const simPlaylistQuery = useWeakestSimulationPlaylist(selectedLicense, 10);
+  const { data: me } = useMe();
+  const { license } = useLicenseByCode(selectedLicense);
+  const allowed = useSimulationCanLearn();
+  const userId = me?.id ?? "";
+  const canSuggest = !!userId && allowed && me?.selectedLicenseClass === selectedLicense &&
+    license?.code === selectedLicense && license.simulationEnabled === true &&
+    license.simulationReady === true && license.simulationBankVersion === MP4_BANK;
+  const simPlaylistQuery = useWeakestSimulationPlaylist(userId, selectedLicense, canSuggest);
   const dueReviewsQuery = useDueReviews(selectedLicense);
   const recommendationsQuery = useAdaptiveRecommendations(selectedLicense, 5);
 
@@ -107,7 +118,7 @@ export function AdaptiveDashboard() {
             size="default"
             onClick={() => {
               profileQuery.refetch();
-              simPlaylistQuery.refetch();
+              if (canSuggest) void simPlaylistQuery.refetch();
               dueReviewsQuery.refetch();
               recommendationsQuery.refetch();
             }}
@@ -295,12 +306,17 @@ export function AdaptiveDashboard() {
       </section>
 
       {/* 5. Hai cột gợi ý luyện tập */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
-        <WeakestSimulationPlaylist
+      <div className={canSuggest ? "grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch" : "grid grid-cols-1"}>
+        {canSuggest && (simPlaylistQuery.isError ? (
+          <div role="alert" className="rounded-2xl border p-6">
+            Chưa tải được gợi ý mô phỏng.
+            <Button variant="outline" onClick={() => void simPlaylistQuery.refetch()}>Thử lại</Button>
+          </div>
+        ) : <WeakestSimulationPlaylist
           items={weakestScenarios}
           isLoading={simPlaylistQuery.isFetching}
           onRefresh={() => simPlaylistQuery.refetch()}
-        />
+        />)}
 
         <AdaptiveRecommendationCard
           items={recommendations}
