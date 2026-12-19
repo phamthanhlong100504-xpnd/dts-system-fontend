@@ -65,14 +65,21 @@ export async function fetchLearnerProfile(licenseClass = "B2"): Promise<LearnerP
   );
 }
 
+export const MP4_BANK = "dts-simulation-120-mp4-v2";
+
 export async function fetchWeakestSimulationPlaylist(
-  licenseClass = "B2",
-  limit = 10
+  userId: string,
+  licenseClass: string,
+  limit: number
 ): Promise<SimulationPlaylistResponse> {
-  return learningIntelligenceApi.post<SimulationPlaylistResponse>(
+  const result = await learningIntelligenceApi.post<SimulationPlaylistResponse>(
     "/me/simulation-playlists",
-    { licenseClass, limit }
+    { licenseClass, limit, bankVersion: MP4_BANK }
   );
+  if (result.userId !== userId || result.licenseClass !== licenseClass || result.bankVersion !== MP4_BANK) {
+    throw new Error("Danh sách gợi ý chưa khớp với hồ sơ đang chọn.");
+  }
+  return result;
 }
 
 export async function fetchDueReviews(licenseClass = "B2"): Promise<DueReviewsResponse> {
