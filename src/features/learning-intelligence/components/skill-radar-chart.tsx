@@ -23,14 +23,14 @@ export function SkillRadarChart({
 }: SkillRadarChartProps) {
   const [hoveredSkill, setHoveredSkill] = useState<LearnerSkillProfile | null>(null);
 
-  const width = 960;
-  const height = 660;
+  const total = skills.length || 1;
+  const rows = Math.floor((total - 1) / 2);
+  const width = 820;
+  const height = Math.max(354, rows * 30 + 54);
   const centerX = width / 2;
   const centerY = height / 2;
-  const radius = 215;
-  const levels = [0.25, 0.5, 0.75, 1.0];
-
-  const total = skills.length || 1;
+  const radius = 144;
+  const levels = [1, 0.75, 0.5, 0.25];
 
   // Tính toạ độ các đỉnh polygon cho từng điểm
   const points = useMemo(() => {
@@ -41,10 +41,14 @@ export function SkillRadarChart({
       const x = centerX + r * Math.cos(angle);
       const y = centerY + r * Math.sin(angle);
 
-      // Toạ độ ngoài cùng (cho nhãn) - khoảng cách thoáng để không bị đè
-      const labelR = radius + 34;
-      const labelX = centerX + labelR * Math.cos(angle);
-      const labelY = centerY + labelR * Math.sin(angle);
+      // Dàn đều nhãn hai bên để các tên dài không đè lên nhau.
+      const pole = index === 0 || index * 2 === total;
+      const side = index * 2 < total ? 1 : -1;
+      const row = Math.min(index, total - index) - 1;
+      const labelY = pole
+        ? index === 0 ? 11 : height - 11
+        : rows < 2 ? centerY : 43 + row * (height - 86) / (rows - 1);
+      const labelX = pole ? centerX : centerX + side * (radius + 25);
 
       // Toạ độ trục đường kẻ
       const axisX = centerX + radius * Math.cos(angle);
@@ -58,10 +62,11 @@ export function SkillRadarChart({
         axisY,
         labelX,
         labelY,
-        angle,
+        pole,
+        side,
       };
     });
-  }, [skills, total, centerX, centerY, radius]);
+  }, [skills, total, centerX, centerY, radius, height, rows]);
 
   const polygonPath = useMemo(() => {
     if (points.length === 0) return "";
@@ -69,168 +74,160 @@ export function SkillRadarChart({
   }, [points]);
 
   return (
-    <div className="relative flex flex-col items-center justify-center py-2">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full max-w-[960px] h-auto overflow-visible select-none"
-      >
-        <defs>
-          <linearGradient id="radarFill" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#0758d9" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.16" />
-          </linearGradient>
-        </defs>
+    <div className="relative flex flex-col items-center justify-center">
+      <div className="mx-auto w-full max-w-[820px] overflow-x-auto [scrollbar-width:thin]">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          aria-label="Biểu đồ mức độ nắm vững theo chủ đề"
+          className="h-auto w-full min-w-[700px] select-none"
+        >
+          <defs>
+            <linearGradient id="radarFill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0758d9" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.1" />
+            </linearGradient>
+          </defs>
 
-        {/* Các vòng đa giác đồng tâm */}
-        {levels.map((level) => {
-          const levelR = radius * level;
-          const levelPoints = skills.map((_, index) => {
-            const angle = (2 * Math.PI * index) / total - Math.PI / 2;
-            const x = centerX + levelR * Math.cos(angle);
-            const y = centerY + levelR * Math.sin(angle);
-            return `${x.toFixed(1)},${y.toFixed(1)}`;
-          }).join(" ");
+          {/* Các vòng đa giác đồng tâm */}
+          {levels.map((level) => {
+            const levelR = radius * level;
+            const levelPoints = skills.map((_, index) => {
+              const angle = (2 * Math.PI * index) / total - Math.PI / 2;
+              const x = centerX + levelR * Math.cos(angle);
+              const y = centerY + levelR * Math.sin(angle);
+              return `${x.toFixed(1)},${y.toFixed(1)}`;
+            }).join(" ");
 
-          return (
-            <g key={level}>
+            return (
               <polygon
+                key={level}
                 points={levelPoints}
-                fill="none"
-                stroke={level === 1.0 ? "#cbd5e1" : "#e2e8f0"}
-                strokeWidth={level === 1.0 ? "1.75" : "1.2"}
-                strokeDasharray={level < 1.0 ? "4 4" : undefined}
+                fill={level === 0.75 || level === 0.25 ? "#f7faff" : "#ffffff"}
+                stroke="#d7e3f5"
+                strokeWidth="1"
               />
-              <text
-                x={centerX + 8}
-                y={centerY - levelR + 14}
-                className="text-[13px] fill-slate-400 font-semibold select-none"
+            );
+          })}
+
+          {/* Các tia trục từ tâm ra ngoài */}
+          {points.map((p, index) => (
+            <line
+              key={index}
+              x1={centerX}
+              y1={centerY}
+              x2={p.axisX}
+              y2={p.axisY}
+              stroke="#dbe5f6"
+              strokeWidth="1"
+            />
+          ))}
+
+          {/* Vùng Polygon phủ điểm thành thạo */}
+          {points.length > 0 && (
+            <path
+              d={polygonPath}
+              fill="url(#radarFill)"
+              stroke="#0758d9"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              className="transition-all duration-300"
+            />
+          )}
+
+          {/* Các nốt tròn dữ liệu và nhãn */}
+          {points.map((p) => {
+            const isSelected = selectedSkillCode === p.skill.skillCode;
+            const isHovered = hoveredSkill?.skillCode === p.skill.skillCode;
+            const meta = SKILL_METADATA_MAP[p.skill.skillCode];
+            const shortName = meta?.name || p.skill.skillCode;
+            const scorePercent = Math.round((p.skill.masteryScore ?? 0.5) * 100);
+
+            let pointColor = "#94a3b8";
+            if (isMasteredStatus(p.skill.proficiencyStatus)) pointColor = "#0758d9";
+            else if (isNeedsPracticeStatus(p.skill.proficiencyStatus)) pointColor = "#e11d48";
+            else if (isImprovingStatus(p.skill.proficiencyStatus)) pointColor = "#3b82f6";
+
+            return (
+              <g
+                key={p.skill.skillCode}
+                className="cursor-pointer group"
+                onClick={() => onSelectSkill?.(p.skill)}
+                onMouseEnter={() => setHoveredSkill(p.skill)}
+                onMouseLeave={() => setHoveredSkill(null)}
               >
-                {Math.round(level * 100)}%
-              </text>
-            </g>
-          );
-        })}
+                {/* Vòng sáng ngoài khi hover/active */}
+                {(isHovered || isSelected) && (
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r="9"
+                    fill={pointColor}
+                    fillOpacity="0.2"
+                  />
+                )}
 
-        {/* Các tia trục từ tâm ra ngoài */}
-        {points.map((p, index) => (
-          <line
-            key={index}
-            x1={centerX}
-            y1={centerY}
-            x2={p.axisX}
-            y2={p.axisY}
-            stroke="#e2e8f0"
-            strokeWidth="1.2"
-          />
-        ))}
-
-        {/* Vùng Polygon phủ điểm thành thạo */}
-        {points.length > 0 && (
-          <path
-            d={polygonPath}
-            fill="url(#radarFill)"
-            stroke="#0758d9"
-            strokeWidth="2.75"
-            strokeLinejoin="round"
-            className="transition-all duration-300"
-          />
-        )}
-
-        {/* Các nốt tròn dữ liệu và nhãn */}
-        {points.map((p) => {
-          const isSelected = selectedSkillCode === p.skill.skillCode;
-          const isHovered = hoveredSkill?.skillCode === p.skill.skillCode;
-          const meta = SKILL_METADATA_MAP[p.skill.skillCode];
-          const shortName = meta?.name || p.skill.skillCode;
-          const scorePercent = Math.round((p.skill.masteryScore ?? 0.5) * 100);
-
-          let pointColor = "#94a3b8";
-          if (isMasteredStatus(p.skill.proficiencyStatus)) pointColor = "#0758d9";
-          else if (isNeedsPracticeStatus(p.skill.proficiencyStatus)) pointColor = "#e11d48";
-          else if (isImprovingStatus(p.skill.proficiencyStatus)) pointColor = "#3b82f6";
-
-          return (
-            <g
-              key={p.skill.skillCode}
-              className="cursor-pointer group"
-              onClick={() => onSelectSkill?.(p.skill)}
-              onMouseEnter={() => setHoveredSkill(p.skill)}
-              onMouseLeave={() => setHoveredSkill(null)}
-            >
-              {/* Vòng sáng ngoài khi hover/active */}
-              {(isHovered || isSelected) && (
+                {/* Nốt điểm */}
                 <circle
                   cx={p.x}
                   cy={p.y}
-                  r="13"
+                  r={isSelected || isHovered ? "5.5" : "4"}
                   fill={pointColor}
-                  fillOpacity="0.2"
+                  stroke="#ffffff"
+                  strokeWidth="1.75"
+                  className="transition-all duration-150"
                 />
-              )}
 
-              {/* Nốt điểm */}
-              <circle
-                cx={p.x}
-                cy={p.y}
-                r={isSelected || isHovered ? "7.5" : "5.5"}
-                fill={pointColor}
-                stroke="#ffffff"
-                strokeWidth="2.5"
-                className="transition-all duration-150"
-              />
-
-              {/* Nhãn văn bản tên chủ đề */}
-              <text
-                x={p.labelX}
-                y={
-                  Math.abs(p.labelX - centerX) < 18
-                    ? p.labelY + (p.labelY < centerY ? -14 : 14)
-                    : p.labelY
-                }
-                textAnchor={
-                  Math.abs(p.labelX - centerX) < 18
-                    ? "middle"
-                    : p.labelX > centerX
-                    ? "start"
-                    : "end"
-                }
-                dominantBaseline="central"
-                className={cn(
-                  "text-[14px] transition-colors select-none font-semibold",
-                  isSelected
-                    ? "fill-[#0758d9] font-bold text-[15px]"
-                    : isHovered
-                    ? "fill-[#0b1427] font-bold text-[15px]"
-                    : "fill-[#344054]"
-                )}
-              >
-                {shortName.length > 28 ? shortName.slice(0, 27) + "…" : shortName}
-                <tspan className="fill-[#667085] font-semibold"> ({scorePercent}%)</tspan>
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+                <circle cx={p.x} cy={p.y} r="9" fill="transparent" />
+                <title>{shortName} · {scorePercent}%</title>
+                <g>
+                  {!p.pole && (
+                    <polyline
+                      points={[p.axisX, p.axisY, p.labelX - 16 * p.side, p.labelY, p.labelX - 6 * p.side, p.labelY].join(" ")}
+                      fill="none"
+                      stroke="#d5e2f5"
+                    />
+                  )}
+                  <foreignObject
+                    x={p.pole || p.side < 0 ? 0 : p.labelX}
+                    y={p.labelY - 11}
+                    width={p.pole ? width : Math.min(p.labelX, width - p.labelX)}
+                    height={22}
+                  >
+                    <div className={cn(
+                      "flex items-center gap-1 whitespace-nowrap text-[13px] leading-[22px]",
+                      p.pole ? "justify-center" : p.side < 0 && "justify-end",
+                      isSelected || isHovered ? "text-[#0758d9] font-semibold" : "text-[#344054] font-medium"
+                    )}>
+                      <span className="truncate">{shortName}</span>
+                      <span className="shrink-0">· {scorePercent}%</span>
+                    </div>
+                  </foreignObject>
+                </g>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
 
       {/* Chú thích màu sắc tối giản, đồng bộ */}
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-medium text-[#344054]">
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-9 gap-y-2 text-[12.5px] font-medium text-[#344054]">
         <span className="inline-flex items-center gap-2">
-          <span className="size-3 rounded-full bg-[#0758d9]" /> Đã vững (≥85%)
+          <span className="size-[9px] rounded-full bg-[#0758d9]" /> Đã vững
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="size-3 rounded-full bg-[#3b82f6]" /> Đang tiến bộ
+          <span className="size-[9px] rounded-full bg-[#3b82f6]" /> Đang tiến bộ
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="size-3 rounded-full bg-[#e11d48]" /> Cần ôn thêm
+          <span className="size-[9px] rounded-full bg-[#e11d48]" /> Cần ôn thêm
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="size-3 rounded-full bg-[#94a3b8]" /> Chưa luyện
+          <span className="size-[9px] rounded-full bg-[#94a3b8]" /> Chưa luyện
         </span>
       </div>
 
       {/* Tooltip hiển thị chi tiết khi hover */}
       {hoveredSkill && (
-        <div className="mt-3 px-5 py-2.5 rounded-xl border border-[#d8e0f1] bg-[#f5f8ff] text-[#0b1427] text-sm sm:text-base shadow-xs flex flex-wrap items-center justify-center gap-4">
+        <div className="pointer-events-none absolute bottom-8 z-10 px-4 py-2 rounded-xl border border-[#d8e0f1] bg-white text-[#10192c] text-[13px] shadow-md flex flex-wrap items-center justify-center gap-2">
           <span className="font-bold text-[#0758d9]">
             {SKILL_METADATA_MAP[hoveredSkill.skillCode]?.name || hoveredSkill.skillCode}
           </span>

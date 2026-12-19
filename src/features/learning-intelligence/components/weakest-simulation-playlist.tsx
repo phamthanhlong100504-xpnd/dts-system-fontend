@@ -5,12 +5,41 @@ import Link from "next/link";
 import { RecommendedScenarioItem } from "../types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, Film, Play, RefreshCw } from "lucide-react";
+import { Film, Play, RefreshCw } from "lucide-react";
 
 interface WeakestSimulationPlaylistProps {
   items: RecommendedScenarioItem[];
   isLoading?: boolean;
   onRefresh?: () => void;
+}
+
+// Chỉ định dạng lý do do API trả về. Không suy ra điểm từ mức ưu tiên.
+const lowScoreReason =
+  /^Tình huống đã làm điểm thấp \(trung bình ([0-4](?:[.,]\d+)?|5(?:[.,]0+)?)\/5 điểm\) [—–-] cần ưu tiên rèn luyện lại phản xạ\.$/;
+
+function displayScenarioReason(reason: string) {
+  const text = reason?.trim().replace(/\s+/g, " ") ?? "";
+  const match = lowScoreReason.exec(text);
+  if (match) {
+    const score = match[1].replace(/[.,]0+$/, "").replace(".", ",");
+    return (
+      <>
+        Điểm trung bình <strong className="font-semibold text-[#344054]">{score}/5</strong>
+        {" · "}Cần luyện lại phản xạ
+      </>
+    );
+  }
+
+  switch (text) {
+    case "Tình huống thuộc nhóm kỹ năng đang cần củng cố để duy trì phản xạ an toàn.":
+      return "Củng cố kỹ năng phản xạ an toàn.";
+    case "Tình huống mới thuộc nhóm kỹ năng còn yếu để kiểm tra phản xạ tình huống.":
+      return "Tình huống mới giúp kiểm tra kỹ năng còn yếu.";
+    case "Tình huống khám phá phản xạ theo tiêu chuẩn sát hạch.":
+      return "Kiểm tra phản xạ theo chuẩn sát hạch.";
+    default:
+      return reason;
+  }
 }
 
 export function WeakestSimulationPlaylist({
@@ -19,20 +48,15 @@ export function WeakestSimulationPlaylist({
   onRefresh,
 }: WeakestSimulationPlaylistProps) {
   return (
-    <div className="bg-white rounded-2xl border border-[#dce2ee] p-6 sm:p-7 shadow-sm flex flex-col h-full">
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[#eaecf0]">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className="size-11 rounded-xl bg-[#eef2ff] text-[#0758d9] flex items-center justify-center shrink-0">
-            <Film className="size-6" />
+    <div className="rounded-2xl border border-[#dce2ee] bg-white shadow-[0_3px_12px_rgba(31,41,55,0.05)] min-w-0 p-4 sm:px-5 sm:pt-[18px] sm:pb-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-[#e4eaf3] pb-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="hidden sm:flex size-[35px] rounded-[10px] bg-[#eef4ff] text-[#0758d9] items-center justify-center shrink-0">
+            <Film className="size-[19px]" />
           </div>
-          <div className="min-w-0">
-            <h3 className="text-xl font-bold text-[#0b1427]">
-              Tình huống mô phỏng cần luyện thêm
-            </h3>
-            <p className="text-sm sm:text-base text-[#475467] mt-1">
-              Các tình huống bạn chưa đạt điểm cao hoặc bấm sai thời điểm
-            </p>
-          </div>
+          <h3 className="text-[15px] sm:text-[16.5px] font-bold tracking-[-0.02em] text-[#10192c]">
+            Tình huống mô phỏng cần luyện thêm
+          </h3>
         </div>
 
         {onRefresh && (
@@ -41,59 +65,62 @@ export function WeakestSimulationPlaylist({
             size="default"
             onClick={onRefresh}
             disabled={isLoading}
-            className="border-[#d8e0f1] text-[#0758d9] hover:bg-[#eef2ff] h-10 px-4 text-sm font-semibold shrink-0 cursor-pointer"
+            className="border-[#d5e3ff] bg-[#eff4ff] text-[#0758d9] hover:bg-[#e0eaff] hover:text-[#0649b8] h-9 px-3.5 rounded-[10px] gap-2 text-sm font-semibold shrink-0 cursor-pointer"
           >
-            <RefreshCw className={`size-4 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
             Cập nhật
           </Button>
         )}
+        <p className="col-span-full text-[13.5px] text-[#475569]">
+          Các tình huống bạn cần luyện lại để bấm đúng thời điểm.
+        </p>
       </div>
 
-      <div className="divide-y divide-[#eaecf0] mt-3 max-h-[540px] overflow-y-auto overflow-x-hidden pr-1">
-        {items.map((item) => {
+      <div className="divide-y divide-[#e4eaf3] max-h-[410px] overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:#c4d1e9_#f0f4fa]">
+        {items.map((item, index) => {
           const targetUrl = `/practice/simulations/scenarios/${item.scenarioId || item.scenarioNumber}`;
 
           return (
             <div
               key={item.scenarioNumber}
-              className="py-4 px-3 flex items-center justify-between gap-4 group hover:bg-[#f8faff] rounded-xl transition-colors"
+              className="min-h-[82px] py-3 flex flex-col items-start min-[540px]:flex-row min-[540px]:items-center justify-between gap-2 sm:gap-3 hover:bg-[#f8faff] transition-colors"
             >
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div className="size-12 rounded-xl bg-[#eef2ff] text-[#0758d9] font-bold text-base flex items-center justify-center shrink-0">
-                  #{item.scenarioNumber}
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="size-[34px] rounded-lg bg-[#eef4ff] text-[#0758d9] font-semibold flex items-center justify-center text-sm shrink-0 tabular-nums">
+                  {String(index + 1).padStart(2, "0")}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h5 className="text-base sm:text-lg font-bold text-[#0b1427]">
-                      {item.title || `Tình huống mô phỏng số ${item.scenarioNumber}`}
+                    <h5 className="text-[15px] font-bold text-[#10192c] break-words">
+                      {item.title || `Tình huống ${item.scenarioNumber}`}
                     </h5>
                     {item.chapterId && (
-                      <Badge variant="outline" className="text-xs px-2.5 py-0.5 border-[#dce2ee] text-[#475467] font-medium bg-white">
+                      <Badge variant="outline" className="text-xs px-2.5 py-0.5 rounded-md border-transparent text-[#475569] font-medium bg-[#f1f4f9]">
                         Chương {item.chapterId}
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-start gap-2 mt-1.5 text-sm text-[#475467] leading-snug">
-                    <AlertCircle className="size-4 shrink-0 mt-0.5 text-[#0758d9]" />
-                    <span className="break-words">{item.reason}</span>
-                  </div>
+                  <p className="mt-1 text-[13px] leading-5 text-[#475569] break-words" title={item.reason}>
+                    {displayScenarioReason(item.reason)}
+                  </p>
                 </div>
               </div>
 
-              <Link href={targetUrl} className="shrink-0">
-                <Button
-                  size="default"
-                  className="bg-[#0758d9] hover:bg-[#0649b8] text-white shrink-0 shadow-xs text-sm font-semibold h-10 px-4 rounded-xl cursor-pointer"
-                >
-                  <Play className="size-3.5 fill-white mr-1.5" /> Luyện tập
-                </Button>
-              </Link>
+              <Button
+                asChild
+                size="default"
+                className="bg-[#0758d9] hover:bg-[#0649b8] text-white ml-12 min-[540px]:ml-0 text-[13px] font-semibold h-[34px] px-3.5 rounded-[10px] gap-2 cursor-pointer"
+              >
+                <Link href={targetUrl}>
+                  <Play className="size-3 fill-white" /> Luyện tập
+                </Link>
+              </Button>
             </div>
           );
         })}
 
         {items.length === 0 && !isLoading && (
-          <div className="py-12 text-center text-[#667085] text-base">
+          <div className="py-10 text-center text-[#526482] text-sm">
             Chưa có tình huống nào cần lưu ý thêm. Hãy làm bài mô phỏng để hệ thống ghi nhận kết quả của bạn.
           </div>
         )}

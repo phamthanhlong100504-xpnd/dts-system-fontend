@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Loader2,
   RefreshCw,
+  TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/ui/media-image";
 import { AnswerOption, type AnswerOptionState } from "@/features/practice/components/question-session/answer-option";
 import { ExplanationPanel } from "@/features/practice/components/question-session/explanation-panel";
-import { QuestionSessionShell } from "@/features/practice/components/question-session/question-session-shell";
 import type { Question, QuestionOption } from "@/features/practice/practice-service";
 import { useRAGStore } from "@/features/rag-chat/rag-store";
 import { cn } from "@/lib/utils";
@@ -325,7 +325,7 @@ export function AdaptivePracticeSession() {
 
   if (loading) {
     return (
-      <div className="font-dts mx-auto w-full max-w-[1280px] px-6 py-12">
+      <div className="font-dts mx-auto w-full max-w-[1320px] px-6 py-12">
         <div className="rounded-2xl border border-[#dce2ee] bg-white p-12 text-center shadow-sm">
           <Loader2 className="mx-auto size-10 animate-spin text-[#0758d9]" />
           <h2 className="mt-4 text-xl font-bold text-[#0b1427]">
@@ -396,19 +396,19 @@ export function AdaptivePracticeSession() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
             <div className="rounded-xl border border-[#dce2ee] bg-[#f8faff] p-5 text-center">
               <div className="text-sm font-semibold text-[#475467]">Số câu đã làm</div>
-              <div className="mt-2 text-3xl font-extrabold text-[#0b1427]">
+              <div className="mt-2 text-[28px] font-bold text-[#0758d9]">
                 {answeredCount} / {questions.length}
               </div>
             </div>
             <div className="rounded-xl border border-[#dce2ee] bg-[#f8faff] p-5 text-center">
               <div className="text-sm font-semibold text-[#475467]">Số câu đúng</div>
-              <div className="mt-2 text-3xl font-extrabold text-[#0758d9]">
+              <div className="mt-2 text-[28px] font-bold text-[#0758d9]">
                 {correctCount}
               </div>
             </div>
             <div className="rounded-xl border border-[#dce2ee] bg-[#f8faff] p-5 text-center">
               <div className="text-sm font-semibold text-[#475467]">Tỷ lệ chính xác</div>
-              <div className="mt-2 text-3xl font-extrabold text-[#0b1427]">
+              <div className="mt-2 text-[28px] font-bold text-[#0758d9]">
                 {accuracy}%
               </div>
             </div>
@@ -456,74 +456,72 @@ export function AdaptivePracticeSession() {
     : "";
 
   return (
-    <div className="font-dts min-h-[calc(100vh-68px)] bg-[#f7f6fb] text-[#101828]">
-      {/* Header nhỏ gọn phía trên */}
-      <header className="border-b border-[#e3e7ee] bg-white">
-        <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-4 px-6 py-4 lg:px-8">
-          <div className="flex items-center gap-4 min-w-0">
-            <Link
-              href="/adaptive-learning"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#dce2ee] bg-white px-4 text-sm font-semibold text-[#344054] transition hover:bg-[#f8faff] hover:text-[#0758d9]"
-            >
-              <ArrowLeft className="size-4" />
-              Đề xuất ôn tập
-            </Link>
-            <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold text-[#0b1427] truncate">
-                {pageTitle}
-              </h1>
-              <p className="text-sm text-[#475467]">
-                Hạng {licenseClass} · {questions.length} câu hỏi ưu tiên
-              </p>
-            </div>
+    <div className="font-dts min-h-[calc(100vh-68px)] bg-[#f7f7fb] text-[#10192c]">
+      <header className="mx-auto mb-6 w-full max-w-[1320px] px-4 sm:px-6 pt-7">
+        <Link
+          href="/adaptive-learning"
+          className="inline-flex items-center gap-2.5 text-[13.5px] font-medium text-[#475569] transition-colors hover:text-[#0758d9]"
+        >
+          <ArrowLeft className="size-4" />
+          Đề xuất ôn tập
+        </Link>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-[26px] font-bold tracking-[-0.025em]">
+              {pageTitle}
+            </h1>
+            <p className="mt-1 text-[15px] text-[#475569]">
+              Hạng {licenseClass} · {questions.length} câu hỏi ưu tiên
+            </p>
           </div>
 
           <Button
             onClick={() => void handleFinishSession()}
             disabled={submittingFinish}
-            className="h-10 px-5 rounded-xl bg-[#0758d9] hover:bg-[#0649b8] text-white text-sm font-semibold cursor-pointer"
+            className="h-11 px-5 gap-3 rounded-[10px] bg-[#0758d9] hover:bg-[#0649b8] text-white text-sm font-semibold cursor-pointer"
           >
             {submittingFinish ? (
               <>
-                <Loader2 className="size-4 mr-2 animate-spin" /> Đang lưu...
+                <Loader2 className="size-4 animate-spin" /> Đang lưu...
               </>
             ) : (
               <>
-                <Check className="size-4 mr-2" /> Hoàn thành bài ôn
+                <Check className="size-4" /> Hoàn thành bài ôn
               </>
             )}
           </Button>
         </div>
       </header>
 
-      <QuestionSessionShell>
+      <main className="mx-auto w-full max-w-[1320px] px-4 sm:px-6 pb-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_352px]">
         {/* Cột trái: Nội dung câu hỏi */}
-        <section className="rounded-2xl border border-[#dce2ee] bg-white p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+        <section className="rounded-2xl border border-[#dce2ee] bg-white shadow-[0_3px_12px_rgba(31,41,55,0.05)] min-w-0 p-4 sm:px-[26px] sm:py-6">
           {currentQuestion && (
             <div>
               {/* Thanh thông tin câu hỏi */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eaecf0] pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e4eaf3] pb-5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-[#eef2ff] px-3 py-1.5 text-xs sm:text-sm font-bold text-[#0758d9]">
-                    CÂU {currentIndex + 1} / {questions.length}
+                  <span className="rounded-lg bg-[#eef2ff] px-3 py-1.5 text-[13px] font-semibold text-[#0758d9]">
+                    Câu {currentIndex + 1} / {questions.length}
                   </span>
-                  <span className="rounded-lg bg-[#f2f4f7] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#344054]">
+                  <span className="rounded-lg bg-[#f2f4f7] px-3 py-1.5 text-[13px] font-semibold text-[#475569] break-words">
                     {skillLabel}
                   </span>
                   {currentQuestion.isCritical && (
-                    <span className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs sm:text-sm font-semibold text-rose-700">
-                      Câu điểm liệt
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 border border-rose-100 px-3 py-1.5 text-[13px] font-semibold text-rose-700">
+                      <TriangleAlert className="size-3.5" /> Câu điểm liệt
                     </span>
                   )}
                 </div>
 
-                <span className="text-xs sm:text-sm font-medium text-[#667085]">
-                  Mã câu #{currentQuestion.id}
+                <span className="text-[13px] font-medium text-[#526482]">
+                  Mã câu {currentQuestion.id}
                 </span>
               </div>
 
               {/* Nội dung câu hỏi */}
-              <h2 className="mt-6 text-[18px] sm:text-[20px] font-bold leading-[1.6] text-[#0b1427]">
+              <h2 className="mt-5 text-[17px] sm:text-[18px] font-semibold leading-[1.65] break-words">
                 {currentQuestion.questionText}
               </h2>
 
@@ -539,7 +537,15 @@ export function AdaptivePracticeSession() {
               )}
 
               {/* Các lựa chọn đáp án */}
-              <div className="mt-6 space-y-3">
+              <div className="mt-5 space-y-[11px]
+                [&>button]:min-h-[62px] [&>button]:gap-3.5 [&>button]:rounded-xl
+                [&>button:enabled]:cursor-pointer [&>button:enabled]:border-[#e0e5ef] [&>button:enabled]:bg-[#f8f9fd]
+                [&>button:enabled:hover]:border-[#aac7ff] [&>button:enabled:hover]:bg-[#eff4ff]
+                [&>button>span:first-child]:size-8 [&>button>span:first-child]:rounded-lg [&>button>span:first-child]:text-sm
+                [&>button:enabled>span:first-child]:border [&>button:enabled>span:first-child]:border-[#dce4f2]
+                [&>button:enabled>span:first-child]:bg-white [&>button:enabled>span:nth-child(2)]:font-normal
+                [&>button>span:nth-child(2)]:break-words [&>button>span:nth-child(2)]:text-[15px]
+                max-sm:[&>button]:flex-wrap max-sm:[&>button>span:nth-child(2)]:min-w-[65%]">
                 {currentQuestion.options.map((option) => {
                   const answered = Boolean(currentAnswer);
                   const isSelected = currentAnswer?.selectedAnswer === option.label;
@@ -603,24 +609,24 @@ export function AdaptivePracticeSession() {
           )}
 
           {/* Điều hướng Câu trước / Câu tiếp */}
-          <div className="mt-8 border-t border-[#eaecf0] pt-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="mt-6 border-t border-[#e4eaf3] pt-4 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               disabled={currentIndex <= 0}
               onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-              className="inline-flex h-11 min-w-[124px] items-center justify-center gap-2 rounded-xl bg-[#f2f4f7] px-4 text-sm sm:text-base font-semibold text-[#344054] transition hover:bg-[#e5e7eb] disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-10 sm:min-w-[114px] items-center justify-center gap-2 rounded-[10px] bg-[#f7f9fc] border border-[#dce2ee] px-2 sm:px-3.5 text-sm font-semibold text-[#344054] transition hover:bg-[#e5e7eb] disabled:pointer-events-none disabled:text-[#8795ae] cursor-pointer"
             >
               <ArrowLeft className="size-4" />
               Câu trước
             </button>
 
-            <div className="min-w-[180px] text-center">
+            <div className="order-first w-full sm:order-none sm:w-[186px] text-center">
               <p className="text-sm font-medium text-[#475467]">
-                Đã làm:{" "}
-                <strong className="font-bold text-[#0758d9]">{answeredCount}</strong> /{" "}
+                Đã làm{" "}
+                <strong className="font-semibold">{answeredCount}</strong> /{" "}
                 {questions.length} câu
               </p>
-              <div className="mx-auto mt-2 h-2 w-[160px] overflow-hidden rounded-full bg-[#e7eaf4]">
+              <div className="mx-auto mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#e7eaf4]">
                 <div
                   className="h-full rounded-full bg-[#0758d9] transition-[width]"
                   style={{ width: `${progressPercent}%` }}
@@ -632,7 +638,7 @@ export function AdaptivePracticeSession() {
               <button
                 type="button"
                 onClick={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
-                className="inline-flex h-11 min-w-[124px] items-center justify-center gap-2 rounded-xl bg-[#0758d9] px-4 text-sm sm:text-base font-semibold text-white transition hover:bg-[#0649b8] cursor-pointer"
+                className="inline-flex h-10 sm:min-w-[114px] items-center justify-center gap-2 rounded-[10px] bg-[#0758d9] px-2 sm:px-4 text-sm font-semibold text-white transition hover:bg-[#0649b8] cursor-pointer"
               >
                 Câu tiếp
                 <ArrowRight className="size-4" />
@@ -642,7 +648,7 @@ export function AdaptivePracticeSession() {
                 type="button"
                 disabled={submittingFinish}
                 onClick={() => void handleFinishSession()}
-                className="inline-flex h-11 min-w-[140px] items-center justify-center gap-2 rounded-xl bg-[#0758d9] px-5 text-sm sm:text-base font-semibold text-white transition hover:bg-[#0649b8] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-[#0758d9] px-2 sm:px-4 text-sm font-semibold text-white transition hover:bg-[#0649b8] disabled:opacity-50 cursor-pointer"
               >
                 Hoàn thành
                 <Check className="size-4" />
@@ -652,17 +658,20 @@ export function AdaptivePracticeSession() {
         </section>
 
         {/* Cột phải: Bảng chọn câu hỏi */}
-        <aside className="lg:sticky lg:top-7 self-start rounded-2xl border border-[#dce2ee] bg-white p-6 shadow-sm space-y-5">
-          <div>
-            <h3 className="text-base sm:text-lg font-bold text-[#0b1427]">
-              Danh sách câu hỏi
-            </h3>
-            <p className="text-sm text-[#475467] mt-0.5">
-              Đã trả lời đúng {correctCount}/{answeredCount} câu
+        <aside className="lg:sticky lg:top-24 self-start rounded-2xl border border-[#dce2ee] bg-white shadow-[0_3px_12px_rgba(31,41,55,0.05)] p-4 sm:px-[22px] sm:py-5 space-y-5">
+          <div className="border-b border-[#e4eaf3] pb-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[17px] font-bold">Danh sách câu hỏi</h3>
+              <span className="rounded-lg bg-[#eef4ff] px-3 py-1 text-[13px] font-semibold text-[#0758d9]">
+                {currentIndex + 1} / {questions.length}
+              </span>
+            </div>
+            <p className="text-[13.5px] text-[#475569] mt-0.5">
+              {correctCount} câu đúng · {answeredCount - correctCount} câu sai
             </p>
           </div>
 
-          <div className="grid grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-5 gap-2 sm:gap-x-3 sm:gap-y-2.5">
             {questions.map((q, idx) => {
               const ans = answers[q.id];
               const isCurrent = idx === currentIndex;
@@ -671,17 +680,18 @@ export function AdaptivePracticeSession() {
                 <button
                   key={q.id}
                   type="button"
+                  aria-current={isCurrent ? "step" : undefined}
                   onClick={() => setCurrentIndex(idx)}
                   className={cn(
-                    "h-10 rounded-xl text-sm font-bold transition border cursor-pointer",
-                    isCurrent && "ring-2 ring-[#0758d9] ring-offset-1",
+                    "h-11 rounded-[10px] text-sm font-semibold transition-colors border cursor-pointer",
+                    isCurrent && ans && "ring-2 ring-[#0758d9] ring-offset-1",
                     ans
                       ? ans.isCorrect
                         ? "border-[#18a566] bg-[#effaf4] text-[#087443]"
                         : "border-[#e34848] bg-[#fff3f2] text-[#b42318]"
                       : isCurrent
-                      ? "border-[#0758d9] bg-[#eef2ff] text-[#0758d9]"
-                      : "border-[#dce2ee] bg-[#f8fafc] text-[#344054] hover:bg-[#eef2ff]"
+                      ? "border-[#0758d9] bg-[#0758d9] text-white"
+                      : "border-[#e0e6f2] bg-[#f6f8fc] text-[#475569] hover:bg-[#eef2ff]"
                   )}
                 >
                   {idx + 1}
@@ -690,19 +700,22 @@ export function AdaptivePracticeSession() {
             })}
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-2 border-t border-[#eaecf0] text-xs font-medium text-[#475467]">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-3.5 border-t border-[#e4eaf3] text-[13px] font-medium text-[#475569]">
+            <span className="inline-flex items-center gap-2">
+              <span className="size-3 rounded bg-[#0758d9]" /> Đang làm
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <span className="size-3 rounded bg-[#f6f8fc] border border-[#dce2ee]" /> Chưa làm
+            </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded bg-[#effaf4] border border-[#18a566]" /> Đúng
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded bg-[#fff3f2] border border-[#e34848]" /> Sai
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-3 rounded bg-[#f8fafc] border border-[#dce2ee]" /> Chưa làm
-            </span>
           </div>
         </aside>
-      </QuestionSessionShell>
+      </main>
     </div>
   );
 }
