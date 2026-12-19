@@ -59,27 +59,27 @@ export function SkillBreakdownList({
   const getStatusBadge = (status: ProficiencyStatus) => {
     if (isMasteredStatus(status)) {
       return (
-        <Badge className="bg-[#eef2ff] text-[#0758d9] border-[#c7d7fe] hover:bg-[#e0eaff] flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-semibold">
+        <Badge className="bg-[#eef2ff] text-[#0758d9] border-[#c7d7fe] hover:bg-[#e0eaff] flex items-center gap-1 px-2.5 py-1 text-[13.5px]/[18px] rounded-lg font-semibold">
           <CheckCircle2 className="size-3.5" /> Đã vững
         </Badge>
       );
     }
     if (isImprovingStatus(status)) {
       return (
-        <Badge className="bg-[#f0f7ff] text-[#1d4ed8] border-[#dbeafe] hover:bg-[#e0efff] flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-semibold">
+        <Badge className="bg-[#f0f7ff] text-[#1d4ed8] border-[#dbeafe] hover:bg-[#e0efff] flex items-center gap-1 px-2.5 py-1 text-[13.5px]/[18px] rounded-lg font-semibold">
           <TrendingUp className="size-3.5" /> Đang tiến bộ
         </Badge>
       );
     }
     if (isNeedsPracticeStatus(status)) {
       return (
-        <Badge className="bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-semibold">
+        <Badge className="bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 flex items-center gap-1 px-2.5 py-1 text-[13.5px]/[18px] rounded-lg font-semibold">
           <AlertTriangle className="size-3.5" /> Cần ôn thêm
         </Badge>
       );
     }
     return (
-      <Badge variant="outline" className="text-[#475467] border-[#dce2ee] flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg font-medium bg-[#f8fafc]">
+      <Badge variant="outline" className="text-[#475467] border-[#dce2ee] flex items-center gap-1 px-2.5 py-1 text-[13.5px]/[18px] rounded-lg font-medium bg-[#f8fafc]">
         <HelpCircle className="size-3.5" /> Chưa luyện
       </Badge>
     );
@@ -100,7 +100,7 @@ export function SkillBreakdownList({
             key={tab.key}
             onClick={() => setFilter(tab.key)}
             className={cn(
-              "px-3 sm:px-4 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer",
+              "px-3 sm:px-4 py-1.5 rounded-lg text-[14.5px] font-semibold transition-colors cursor-pointer",
               filter === tab.key
                 ? "bg-[#0758d9] text-white shadow-xs"
                 : "bg-[#f2f4f7] text-[#344054] hover:bg-[#e5e7eb]"
@@ -137,21 +137,21 @@ export function SkillBreakdownList({
                 <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 mb-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="text-[15px] font-semibold text-[#0b1427]">
+                      <h4 className="text-[16.5px] font-semibold text-[#0b1427]">
                         {meta?.name || skill.skillCode}
                       </h4>
                       {meta?.category === "critical" && (
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="text-[13.5px]/[18px] font-semibold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
                           Điểm liệt
                         </span>
                       )}
                       {meta?.category === "simulation" && (
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#eef2ff] text-[#0758d9]">
+                        <span className="text-[13.5px]/[18px] font-semibold px-2 py-0.5 rounded-md bg-[#eef2ff] text-[#0758d9]">
                           Mô phỏng
                         </span>
                       )}
                     </div>
-                    <p className="text-[13px] text-[#475569] mt-1 leading-relaxed">
+                    <p className="text-[14.5px] text-[#475569] mt-1 leading-relaxed">
                       {meta?.description || skill.explanationReason}
                     </p>
                   </div>
@@ -160,9 +160,9 @@ export function SkillBreakdownList({
 
                 {/* Thanh mức độ nắm vững */}
                 <div className="space-y-1.5 mt-2">
-                  <div className="flex justify-between text-[13px] items-baseline">
+                  <div className="flex justify-between text-[14.5px] items-baseline">
                     <span className="text-[#475467] font-medium">Mức độ nắm vững</span>
-                    <span className="text-[13px] font-semibold text-[#0b1427]">{scorePercent}%</span>
+                    <span className="text-[14.5px] font-semibold text-[#0b1427]">{scorePercent}%</span>
                   </div>
                   <div className="w-full bg-[#eaecf0] rounded-full h-1.5 overflow-hidden">
                     <div
@@ -181,7 +181,7 @@ export function SkillBreakdownList({
               </div>
 
               {/* Thông số tóm tắt đơn giản, dễ hiểu */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2.5 text-[13px] text-[#475467]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2.5 text-[14.5px] text-[#475467]">
                 {skill.totalAttemptsCount > 0 ? (
                   <>
                     <span>Đã làm {skill.totalAttemptsCount} câu</span>
@@ -198,7 +198,7 @@ export function SkillBreakdownList({
         })}
 
         {filteredSkills.length === 0 && (
-          <div className="col-span-full py-10 text-center text-base text-[#667085]">
+          <div className="col-span-full py-10 text-center text-[17px]/6 text-[#667085]">
             Không có chủ đề nào trong mục này.
           </div>
         )}

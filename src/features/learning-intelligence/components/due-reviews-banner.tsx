@@ -33,14 +33,14 @@ export function DueReviewsBanner({ dueSkills, dueCount, licenseClass }: DueRevie
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h4 className="text-base font-bold text-[#0b1427]">
+              <h4 className="text-[17px]/6 font-bold text-[#0b1427]">
                 Gợi ý ôn tập lại kiến thức
               </h4>
               <span className="sr-only">
                 {dueCount} chủ đề nên xem lại
               </span>
             </div>
-            <p className="text-sm text-[#475569] mt-0.5 leading-relaxed">
+            <p className="text-[15px]/5 text-[#475569] mt-0.5 leading-relaxed">
               Đã đến lúc ôn lại chủ đề{" "}
               <strong className="font-medium">
                 {dueSkills
@@ -56,7 +56,7 @@ export function DueReviewsBanner({ dueSkills, dueCount, licenseClass }: DueRevie
         <Button
           asChild
           size="lg"
-          className="bg-[#0758d9] hover:bg-[#0649b8] text-white text-sm font-semibold h-10 px-4 gap-3 rounded-[10px] cursor-pointer"
+          className="bg-[#0758d9] hover:bg-[#0649b8] text-white text-[15px]/5 font-semibold h-10 px-4 gap-3 rounded-[10px] cursor-pointer"
         >
           <Link href={practiceHref}>
             Ôn luyện ngay <ArrowRight className="size-4" />

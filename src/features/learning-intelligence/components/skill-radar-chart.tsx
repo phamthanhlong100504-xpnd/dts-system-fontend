@@ -29,7 +29,7 @@ export function SkillRadarChart({
   const height = Math.max(354, rows * 30 + 54);
   const centerX = width / 2;
   const centerY = height / 2;
-  const radius = 144;
+  const radius = 140;
   const levels = [1, 0.75, 0.5, 0.25];
 
   // Tính toạ độ các đỉnh polygon cho từng điểm
@@ -48,7 +48,7 @@ export function SkillRadarChart({
       const labelY = pole
         ? index === 0 ? 11 : height - 11
         : rows < 2 ? centerY : 43 + row * (height - 86) / (rows - 1);
-      const labelX = pole ? centerX : centerX + side * (radius + 25);
+      const labelX = pole ? centerX : centerX + side * (radius + 17);
 
       // Toạ độ trục đường kẻ
       const axisX = centerX + radius * Math.cos(angle);
@@ -194,7 +194,7 @@ export function SkillRadarChart({
                     height={22}
                   >
                     <div className={cn(
-                      "flex items-center gap-1 whitespace-nowrap text-[13px] leading-[22px]",
+                      "flex items-center gap-1 whitespace-nowrap text-[14.5px] leading-[22px] tracking-[-0.02em]",
                       p.pole ? "justify-center" : p.side < 0 && "justify-end",
                       isSelected || isHovered ? "text-[#0758d9] font-semibold" : "text-[#344054] font-medium"
                     )}>
@@ -210,7 +210,7 @@ export function SkillRadarChart({
       </div>
 
       {/* Chú thích màu sắc tối giản, đồng bộ */}
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-9 gap-y-2 text-[12.5px] font-medium text-[#344054]">
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-9 gap-y-2 text-[14px] font-medium text-[#344054]">
         <span className="inline-flex items-center gap-2">
           <span className="size-[9px] rounded-full bg-[#0758d9]" /> Đã vững
         </span>
@@ -227,7 +227,7 @@ export function SkillRadarChart({
 
       {/* Tooltip hiển thị chi tiết khi hover */}
       {hoveredSkill && (
-        <div className="pointer-events-none absolute bottom-8 z-10 px-4 py-2 rounded-xl border border-[#d8e0f1] bg-white text-[#10192c] text-[13px] shadow-md flex flex-wrap items-center justify-center gap-2">
+        <div className="pointer-events-none absolute bottom-8 z-10 px-4 py-2 rounded-xl border border-[#d8e0f1] bg-white text-[#10192c] text-[14.5px] shadow-md flex flex-wrap items-center justify-center gap-2">
           <span className="font-bold text-[#0758d9]">
             {SKILL_METADATA_MAP[hoveredSkill.skillCode]?.name || hoveredSkill.skillCode}
           </span>

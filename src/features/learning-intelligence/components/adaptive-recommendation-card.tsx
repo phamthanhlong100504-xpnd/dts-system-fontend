@@ -107,7 +107,7 @@ export function AdaptiveRecommendationCard({
           <div className="hidden sm:flex size-[35px] rounded-[10px] bg-[#eef4ff] text-[#0758d9] items-center justify-center shrink-0">
             <ListChecks className="size-[19px]" />
           </div>
-          <h3 className="text-[15px] sm:text-[16.5px] font-bold tracking-[-0.02em] text-[#10192c]">
+          <h3 className="text-[16.5px] sm:text-[17.5px] font-bold tracking-[-0.02em] text-[#10192c]">
             Câu hỏi nên ưu tiên ôn tập
           </h3>
         </div>
@@ -116,7 +116,7 @@ export function AdaptiveRecommendationCard({
           size="default"
           onClick={handleStartSmartPractice}
           disabled={isBusy}
-          className="bg-[#0758d9] hover:bg-[#0649b8] text-white text-[13px] sm:text-sm font-semibold h-9 px-3 sm:px-4 rounded-[10px] gap-2 shrink-0 cursor-pointer"
+          className="bg-[#0758d9] hover:bg-[#0649b8] text-white text-[14.5px] sm:text-[15px]/5 font-semibold h-9 px-3 sm:px-4 rounded-[10px] gap-2 shrink-0 cursor-pointer"
         >
           {isBusy ? (
             <>
@@ -130,7 +130,7 @@ export function AdaptiveRecommendationCard({
             </>
           )}
         </Button>
-        <p className="col-span-full text-[13.5px] text-[#475569]">
+        <p className="col-span-full text-[15px] text-[#475569]">
           Các câu hỏi thuộc những chủ đề bạn hay nhầm hoặc chưa nắm vững.
         </p>
       </div>
@@ -144,26 +144,26 @@ export function AdaptiveRecommendationCard({
               className="min-h-[82px] py-3 flex flex-col items-start min-[540px]:flex-row min-[540px]:items-center justify-between gap-2 sm:gap-3 hover:bg-[#f8faff] transition-colors"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <span className="size-[34px] rounded-lg bg-[#eef4ff] text-[#0758d9] font-semibold flex items-center justify-center text-sm shrink-0 tabular-nums">
+                <span className="size-[34px] rounded-lg bg-[#eef4ff] text-[#0758d9] font-semibold flex items-center justify-center text-[15px]/5 shrink-0 tabular-nums">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[15px] font-bold text-[#10192c] break-words">
+                    <span className="text-[16.5px] font-bold text-[#10192c] break-words">
                       Câu hỏi {item.practiceQuestionId}
                     </span>
-                    <span className="text-[13px] font-medium text-[#475569] sm:pl-2.5 sm:border-l sm:border-[#d5dfef] break-words">
+                    <span className="text-[14.5px] font-medium text-[#475569] sm:pl-2.5 sm:border-l sm:border-[#d5dfef] break-words">
                       {meta?.name || item.skillCode}
                     </span>
                   </div>
-                  <p className="text-[#475569] text-[13px] mt-1 leading-5 break-words" title={item.reason}>
+                  <p className="text-[#475569] text-[14.5px] mt-1 leading-[22px] break-words" title={item.reason}>
                     {displayQuestionReason(item.reason)}
                   </p>
                 </div>
               </div>
 
               <div className="ml-12 min-[540px]:ml-0 shrink-0 text-right">
-                <span className="text-[13px] font-semibold px-2.5 py-1.5 rounded-lg bg-[#eef4ff] text-[#0758d9] whitespace-nowrap inline-block">
+                <span className="text-[14.5px] font-semibold px-2.5 py-1.5 rounded-lg bg-[#eef4ff] text-[#0758d9] whitespace-nowrap inline-block">
                   Ưu tiên {Math.round(item.priorityScore * 100)}%
                 </span>
               </div>
@@ -172,7 +172,7 @@ export function AdaptiveRecommendationCard({
         })}
 
         {items.length === 0 && (
-          <div className="py-10 text-center text-[#526482] text-sm">
+          <div className="py-10 text-center text-[#526482] text-[15px]/5">
             Chưa có gợi ý câu hỏi. Hệ thống sẽ đề xuất sau khi bạn hoàn thành một số lượt ôn luyện.
           </div>
         )}
