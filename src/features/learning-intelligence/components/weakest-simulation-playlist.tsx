@@ -54,7 +54,7 @@ export function WeakestSimulationPlaylist({
           <div className="hidden sm:flex size-[35px] rounded-[10px] bg-[#eef4ff] text-[#0758d9] items-center justify-center shrink-0">
             <Film className="size-[19px]" />
           </div>
-          <h3 className="text-[15px] sm:text-[16.5px] font-bold tracking-[-0.02em] text-[#10192c]">
+          <h3 className="text-[16.5px] sm:text-[17.5px] font-bold tracking-[-0.02em] text-[#10192c]">
             Tình huống mô phỏng cần luyện thêm
           </h3>
         </div>
@@ -65,13 +65,13 @@ export function WeakestSimulationPlaylist({
             size="default"
             onClick={onRefresh}
             disabled={isLoading}
-            className="border-[#d5e3ff] bg-[#eff4ff] text-[#0758d9] hover:bg-[#e0eaff] hover:text-[#0649b8] h-9 px-3.5 rounded-[10px] gap-2 text-sm font-semibold shrink-0 cursor-pointer"
+            className="border-[#d5e3ff] bg-[#eff4ff] text-[#0758d9] hover:bg-[#e0eaff] hover:text-[#0649b8] h-9 px-3.5 rounded-[10px] gap-2 text-[15px]/5 font-semibold shrink-0 cursor-pointer"
           >
             <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
             Cập nhật
           </Button>
         )}
-        <p className="col-span-full text-[13.5px] text-[#475569]">
+        <p className="col-span-full text-[15px] text-[#475569]">
           Các tình huống bạn cần luyện lại để bấm đúng thời điểm.
         </p>
       </div>
@@ -86,21 +86,21 @@ export function WeakestSimulationPlaylist({
               className="min-h-[82px] py-3 flex flex-col items-start min-[540px]:flex-row min-[540px]:items-center justify-between gap-2 sm:gap-3 hover:bg-[#f8faff] transition-colors"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="size-[34px] rounded-lg bg-[#eef4ff] text-[#0758d9] font-semibold flex items-center justify-center text-sm shrink-0 tabular-nums">
+                <div className="size-[34px] rounded-lg bg-[#eef4ff] text-[#0758d9] font-semibold flex items-center justify-center text-[15px]/5 shrink-0 tabular-nums">
                   {String(index + 1).padStart(2, "0")}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h5 className="text-[15px] font-bold text-[#10192c] break-words">
+                    <h5 className="text-[16.5px] font-bold text-[#10192c] break-words">
                       {item.title || `Tình huống ${item.scenarioNumber}`}
                     </h5>
                     {item.chapterId && (
-                      <Badge variant="outline" className="text-xs px-2.5 py-0.5 rounded-md border-transparent text-[#475569] font-medium bg-[#f1f4f9]">
+                      <Badge variant="outline" className="text-[13.5px]/[18px] px-2.5 py-0.5 rounded-md border-transparent text-[#475569] font-medium bg-[#f1f4f9]">
                         Chương {item.chapterId}
                       </Badge>
                     )}
                   </div>
-                  <p className="mt-1 text-[13px] leading-5 text-[#475569] break-words" title={item.reason}>
+                  <p className="mt-1 text-[14.5px] leading-[22px] text-[#475569] break-words" title={item.reason}>
                     {displayScenarioReason(item.reason)}
                   </p>
                 </div>
@@ -109,7 +109,7 @@ export function WeakestSimulationPlaylist({
               <Button
                 asChild
                 size="default"
-                className="bg-[#0758d9] hover:bg-[#0649b8] text-white ml-12 min-[540px]:ml-0 text-[13px] font-semibold h-[34px] px-3.5 rounded-[10px] gap-2 cursor-pointer"
+                className="bg-[#0758d9] hover:bg-[#0649b8] text-white ml-12 min-[540px]:ml-0 text-[14.5px] font-semibold h-[34px] px-3.5 rounded-[10px] gap-2 cursor-pointer"
               >
                 <Link href={targetUrl}>
                   <Play className="size-3 fill-white" /> Luyện tập
@@ -120,7 +120,7 @@ export function WeakestSimulationPlaylist({
         })}
 
         {items.length === 0 && !isLoading && (
-          <div className="py-10 text-center text-[#526482] text-sm">
+          <div className="py-10 text-center text-[#526482] text-[15px]/5">
             Chưa có tình huống nào cần lưu ý thêm. Hãy làm bài mô phỏng để hệ thống ghi nhận kết quả của bạn.
           </div>
         )}
