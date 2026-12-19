@@ -124,6 +124,8 @@ export function SimulationExamPlayer({
   );
   const reviewKey = `${playback?.sessionId ?? "pending"}:${position}`;
   const failed = fault || phase === "video-error";
+  // Auto-advanced videos already show buffering in the player. Keep failures visible.
+  const showLoadingNotice = !quietIntroTransition && (review || !autoStart);
   const available =
     !!playback &&
     !failed &&
@@ -349,7 +351,7 @@ export function SimulationExamPlayer({
     if (!metadata || el.readyState < 1) {
       l.wantPlay = true;
       setBuffering(true);
-      if (!quietIntroTransition)
+      if (showLoadingNotice)
         setNotice(
           "Video đang tải. Bài thi sẽ bắt đầu phát khi dữ liệu sẵn sàng.",
         );
@@ -390,7 +392,7 @@ export function SimulationExamPlayer({
         if (!hasSimulationBuffer(el, checkpoint)) {
           l.wantPlay = true;
           setBuffering(true);
-          if (!quietIntroTransition)
+          if (showLoadingNotice)
             setNotice(
               "Đang tải dữ liệu video trước khi bắt đầu tính thời gian.",
             );
