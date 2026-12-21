@@ -129,7 +129,7 @@ export function RAGFullChat() {
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Trợ lý được nạp tri thức <strong>Luật TTATGTĐB 2024 (Luật số 36/2024/QH15)</strong> và <strong>Nghị định 100/2019/NĐ-CP</strong>.
+              Trợ lý được nạp tri thức <strong>Luật TTATGTĐB 2024 (Luật số 36/2024/QH15)</strong> và <strong>Nghị định 168/2024/NĐ-CP</strong>.
             </p>
 
             <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-center justify-between">
