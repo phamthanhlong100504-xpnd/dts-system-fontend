@@ -150,7 +150,7 @@ export function AdaptiveRecommendationCard({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[16.5px] font-bold text-[#10192c] break-words">
-                      Câu hỏi {item.practiceQuestionId}
+                      Câu hỏi {item.sourceQuestionId ?? item.practiceQuestionId}
                     </span>
                     <span className="text-[14.5px] font-medium text-[#475569] sm:pl-2.5 sm:border-l sm:border-[#d5dfef] break-words">
                       {meta?.name || item.skillCode}

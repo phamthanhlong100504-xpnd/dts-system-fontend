@@ -69,6 +69,7 @@ export interface SimulationPlaylistResponse {
 
 export interface RecommendedQuestionItem {
   practiceQuestionId: number;
+  sourceQuestionId?: number | null;
   contentBuilderQuestionId: string;
   skillCode: string;
   priorityScore: number;
