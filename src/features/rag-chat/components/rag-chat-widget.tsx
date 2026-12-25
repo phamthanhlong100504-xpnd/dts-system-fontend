@@ -52,6 +52,7 @@ export function RAGChatWidget() {
     isLoading,
     contextType,
     contextRefId,
+    selectedHistoryId,
     sendMessage,
     clearChat,
     quota,
@@ -109,6 +110,22 @@ export function RAGChatWidget() {
     setIsOpen(false);
     if (headerChat) document.getElementById("admin-header-chat-toggle")?.focus();
   };
+
+  const activeQuestionDetail = [...messages]
+    .reverse()
+    .find(
+      (m) =>
+        m.questionDetail &&
+        (!contextRefId || String(m.questionDetail.questionId) === contextRefId)
+    )?.questionDetail;
+  const activeQuestionDisplayId =
+    activeQuestionDetail?.sourceQuestionId ||
+    activeQuestionDetail?.questionId ||
+    contextRefId ||
+    "...";
+  const expandHref = selectedHistoryId
+    ? `/ai-assistant?historyId=${encodeURIComponent(selectedHistoryId)}`
+    : "/ai-assistant";
 
   const handleAttachFile = async (file: File | undefined) => {
     if (!file) return;
@@ -200,7 +217,7 @@ export function RAGChatWidget() {
 
             <div className="flex items-center gap-1">
               <Link
-                href="/ai-assistant"
+                href={expandHref}
                 onClick={closeChat}
                 title="Mở trang Trợ lý AI"
                 aria-label="Mở trang Trợ lý AI"
@@ -236,7 +253,7 @@ export function RAGChatWidget() {
                 <div className="flex items-center gap-1.5">
                   <HelpCircle className="size-3.5 text-blue-600 shrink-0" />
                   <span className="text-[11.5px] font-semibold">
-                    Đang giải đáp: <strong>Câu #{contextRefId || "..."}</strong>
+                    Đang giải đáp: <strong>Câu #{activeQuestionDisplayId}</strong>
                   </span>
                 </div>
                 <button
@@ -286,7 +303,10 @@ export function RAGChatWidget() {
                       <>
                         {/* Thẻ câu hỏi (chỉ hiện lần đầu cho mỗi câu hỏi, tránh lặp khi hỏi bồi) */}
                         {showQuestionCard && msg.questionDetail && (
-                          <QuestionDetailCard detail={msg.questionDetail} />
+                          <QuestionDetailCard
+                            detail={msg.questionDetail}
+                            selectedAnswer={msg.selectedAnswer}
+                          />
                         )}
 
                         {/* Nội dung tin nhắn */}
@@ -402,7 +422,7 @@ export function RAGChatWidget() {
                   quota?.aiLocked
                     ? "Tài khoản đang bị khóa AI..."
                     : contextType === "THEORY_QUESTION"
-                      ? `Hỏi thêm về câu #${contextRefId}...`
+                      ? `Hỏi thêm về câu #${activeQuestionDisplayId}...`
                       : "Hỏi hoặc dán/đính kèm ảnh biển báo..."
                 }
                 rows={1}

@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Bot,
   Clock,
+  HelpCircle,
   History,
   ImagePlus,
   MessageSquare,
@@ -18,6 +20,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { prepareChatImageAttachment, type PreparedChatImage } from "../image-upload";
+import { useRAGStore } from "../rag-store";
 import { shouldShowQuestionDetail, useRAGChat } from "../use-rag-chat";
 import { FormattedMarkdown } from "./formatted-markdown";
 import { LegalSourceCard } from "./legal-source-card";
@@ -25,15 +28,23 @@ import { QuestionDetailCard } from "./question-detail-card";
 import { AiLockedBanner } from "./ai-locked-banner";
 
 export function RAGFullChat() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const historyIdFromUrl = searchParams.get("historyId");
+
   const [inputText, setInputText] = useState("");
   const [attachedImage, setAttachedImage] = useState<PreparedChatImage | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const appliedHistoryIdRef = useRef<string | null>(null);
 
   const {
     messages,
     isLoading,
+    contextType,
+    contextRefId,
+    clearContext,
     sendMessage,
     clearChat,
     quota,
@@ -49,8 +60,56 @@ export function RAGFullChat() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
+  useEffect(() => {
+    if (!historyIdFromUrl) {
+      appliedHistoryIdRef.current = null;
+      return;
+    }
+    if (appliedHistoryIdRef.current === historyIdFromUrl) {
+      return;
+    }
+    const state = useRAGStore.getState();
+    const hasLiveMatchingConversation =
+      state.selectedHistoryId === historyIdFromUrl &&
+      state.messages.some((m) => m.id !== "welcome-msg");
+    if (hasLiveMatchingConversation) {
+      appliedHistoryIdRef.current = historyIdFromUrl;
+      return;
+    }
+    const matched = history.find((item) => item.id === historyIdFromUrl);
+    if (matched) {
+      appliedHistoryIdRef.current = historyIdFromUrl;
+      selectHistoryItem(matched);
+    }
+  }, [historyIdFromUrl, history, selectHistoryItem]);
+
+  const activeQuestionDetail = [...messages]
+    .reverse()
+    .find(
+      (m) =>
+        m.questionDetail &&
+        (!contextRefId || String(m.questionDetail.questionId) === contextRefId)
+    )?.questionDetail;
+  const activeQuestionDisplayId =
+    activeQuestionDetail?.sourceQuestionId ||
+    activeQuestionDetail?.questionId ||
+    contextRefId ||
+    "...";
+
+  const handleSelectHistory = (item: (typeof history)[number]) => {
+    appliedHistoryIdRef.current = item.id;
+    selectHistoryItem(item);
+    if (historyIdFromUrl !== item.id) {
+      router.replace(`/ai-assistant?historyId=${encodeURIComponent(item.id)}`, { scroll: false });
+    }
+  };
+
   const handleNewQuestion = () => {
+    appliedHistoryIdRef.current = null;
     clearChat();
+    if (historyIdFromUrl) {
+      router.replace("/ai-assistant", { scroll: false });
+    }
     setTimeout(() => inputRef.current?.focus(), 0);
   };
 
@@ -77,13 +136,16 @@ export function RAGFullChat() {
 
   const handleSend = () => {
     if ((!inputText.trim() && !attachedImage) || isLoading) return;
-    sendMessage(inputText, {
-      contextType: "GENERAL",
-      contextRefId: "",
-      imageBase64: attachedImage?.base64,
-      imageMimeType: attachedImage?.mimeType,
-      imageDataUrl: attachedImage?.previewUrl,
-    });
+    sendMessage(
+      inputText,
+      attachedImage
+        ? {
+            imageBase64: attachedImage.base64,
+            imageMimeType: attachedImage.mimeType,
+            imageDataUrl: attachedImage.previewUrl,
+          }
+        : undefined
+    );
     setInputText("");
     setAttachedImage(null);
   };
@@ -191,13 +253,13 @@ export function RAGFullChat() {
                   return (
                     <div
                       key={item.id}
-                      onClick={() => selectHistoryItem(item)}
+                      onClick={() => handleSelectHistory(item)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          selectHistoryItem(item);
+                          handleSelectHistory(item);
                         }
                       }}
                       className={`w-full text-left p-3 rounded-2xl border transition-all text-xs group cursor-pointer flex items-start gap-2.5 ${
@@ -226,7 +288,7 @@ export function RAGFullChat() {
                           </span>
                           {item.contextType === "THEORY_QUESTION" && item.contextRefId && (
                             <span className="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600 font-medium">
-                              Câu #{item.contextRefId}
+                              Câu #{item.questionDetail?.sourceQuestionId ?? item.contextRefId}
                             </span>
                           )}
                         </div>
@@ -263,12 +325,34 @@ export function RAGFullChat() {
             <Button
               variant="outline"
               size="sm"
-              onClick={clearChat}
+              onClick={handleNewQuestion}
               className="text-xs text-slate-700 hover:text-blue-700 hover:border-blue-300"
             >
               <Plus className="size-3.5 mr-1" /> Câu hỏi mới
             </Button>
           </div>
+
+          {/* Thanh hiển thị ngữ cảnh câu hỏi (nếu đang mở rộng hoặc xem lại câu hỏi lý thuyết) */}
+          {contextType === "THEORY_QUESTION" && (
+            <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-100 shrink-0 text-xs">
+              <div className="flex items-center justify-between gap-2 bg-blue-50/90 px-3.5 py-1.5 rounded-xl border border-blue-200/80 text-blue-900">
+                <div className="flex items-center gap-1.5">
+                  <HelpCircle className="size-3.5 text-blue-600 shrink-0" />
+                  <span className="text-xs font-semibold">
+                    Đang giải đáp: <strong>Câu #{activeQuestionDisplayId}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearContext}
+                  className="text-[11px] font-medium text-blue-600 hover:text-blue-800 underline underline-offset-2 flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <span>Chuyển sang hỏi tự do</span>
+                  <X className="size-3" />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Vùng tin nhắn */}
           <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-[#fbfcfe]">
@@ -304,7 +388,10 @@ export function RAGFullChat() {
                     ) : (
                       <>
                         {showQuestionCard && msg.questionDetail && (
-                          <QuestionDetailCard detail={msg.questionDetail} />
+                          <QuestionDetailCard
+                            detail={msg.questionDetail}
+                            selectedAnswer={msg.selectedAnswer}
+                          />
                         )}
 
                         <FormattedMarkdown content={msg.content} />
@@ -323,7 +410,9 @@ export function RAGFullChat() {
                           key={aIndex}
                           type="button"
                           onClick={() =>
-                            sendMessage(action, { contextType: "GENERAL", contextRefId: "" })
+                            msg.id === "welcome-msg"
+                              ? sendMessage(action, { contextType: "GENERAL", contextRefId: "" })
+                              : sendMessage(action)
                           }
                           className="px-3 py-1.5 rounded-full bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-medium shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
@@ -418,7 +507,9 @@ export function RAGFullChat() {
                 placeholder={
                   quota?.aiLocked
                     ? "Tài khoản đang bị tạm khóa quyền sử dụng Trợ lý AI..."
-                    : "Nhập câu hỏi hoặc dán/đính kèm ảnh biển báo, sa hình..."
+                    : contextType === "THEORY_QUESTION"
+                      ? `Hỏi thêm về câu #${activeQuestionDisplayId}...`
+                      : "Nhập câu hỏi hoặc dán/đính kèm ảnh biển báo, sa hình..."
                 }
                 rows={2}
                 className="flex-1 bg-transparent border-none text-xs sm:text-sm px-2 py-1 focus:outline-hidden resize-none max-h-32 text-slate-900 placeholder:text-slate-400 disabled:opacity-60"

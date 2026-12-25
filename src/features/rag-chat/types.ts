@@ -46,6 +46,7 @@ export interface QuestionDetailItem {
   correctAnswer: string;
   isCritical: boolean;
   explanation: string;
+  imageUrl?: string | null;
   skillCode?: string;
   skillName?: string;
 }
@@ -60,6 +61,7 @@ export interface RAGChatResponse {
   fallback?: boolean;
   suggestedActions: string[];
   questionDetail?: QuestionDetailItem;
+  selectedAnswer?: string | null;
   provider?: string;
   modelUsed?: string;
 }
@@ -73,6 +75,8 @@ export interface RAGChatHistoryItem {
   contextRefId?: string | null;
   isFallback?: boolean;
   createdAt: string;
+  questionDetail?: QuestionDetailItem | null;
+  selectedAnswer?: string | null;
 }
 
 export interface RAGQuotaResponse {
@@ -94,6 +98,7 @@ export interface ChatMessage {
   imageDataUrl?: string;
   sources?: LegalSourceItem[];
   questionDetail?: QuestionDetailItem;
+  selectedAnswer?: string | null;
   suggestedActions?: string[];
   isFallback?: boolean;
   provider?: string;

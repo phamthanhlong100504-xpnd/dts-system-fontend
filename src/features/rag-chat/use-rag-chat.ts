@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -39,35 +39,23 @@ export function shouldShowQuestionDetail(messages: ChatMessage[], index: number)
   return true;
 }
 
-const INITIAL_MESSAGE: ChatMessage = {
-  id: "welcome-msg",
-  role: "assistant",
-  content:
-    "Chào bạn! Tôi là **Giảng viên AI DTS**, trợ lý chuyên giải đáp quy định pháp luật giao thông dựa trên **Luật TTATGTĐB 2024 (36/2024/QH15)**, **Nghị định 168/2024/NĐ-CP** và **Thông tư 38/2024/TT-BGTVT**.\n\nBạn có thể đặt bất kỳ câu hỏi nào về luật giao thông, mức xử phạt, hoặc chọn câu hỏi mẫu bên dưới để bắt đầu!",
-  timestamp: new Date().toISOString(),
-  suggestedActions: [
-    "Nồng độ cồn khi lái xe ô tô bị xử phạt thế nào?",
-    "Giải thích quy tắc nhường đường tại nơi giao nhau",
-    "Thế nào là hành vi bị nghiêm cấm trong Luật 2024?",
-  ],
-};
-
 export function useRAGChat() {
   const queryClient = useQueryClient();
   const selectedLicense = useLicenseStore((state) => state.selectedLicense) || "B";
 
-  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
-  const messagesRef = useRef<ChatMessage[]>(messages);
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
-
+  const messages = useRAGStore((state) => state.messages);
+  const isLoading = useRAGStore((state) => state.isLoading);
+  const selectedHistoryId = useRAGStore((state) => state.selectedHistoryId);
   const contextType = useRAGStore((state) => state.contextType);
   const contextRefId = useRAGStore((state) => state.contextRefId);
   const setContextType = useRAGStore((state) => state.setContextType);
   const setContextRefId = useRAGStore((state) => state.setContextRefId);
+  const setContext = useRAGStore((state) => state.setContext);
+  const clearContext = useRAGStore((state) => state.clearContext);
+  const setMessages = useRAGStore((state) => state.setMessages);
+  const setSelectedHistoryId = useRAGStore((state) => state.setSelectedHistoryId);
+  const setIsLoading = useRAGStore((state) => state.setIsLoading);
+  const resetConversation = useRAGStore((state) => state.resetConversation);
 
   const quotaQuery = useQuery({
     queryKey: ragKeys.quota(),
@@ -94,12 +82,13 @@ export function useRAGChat() {
       }
     ) => {
       const text = userText.trim() || (customContext?.imageBase64 ? "Ảnh này là biển báo gì và ý nghĩa, quy định xử phạt thế nào?" : "");
-      if (!text || isLoading) return;
+      const currentState = useRAGStore.getState();
+      if (!text || currentState.isLoading) return;
 
-      const activeContextType = customContext?.contextType ?? contextType;
-      const activeContextRefId = customContext?.contextRefId ?? contextRefId;
+      const activeContextType = customContext?.contextType ?? currentState.contextType;
+      const activeContextRefId = customContext?.contextRefId ?? currentState.contextRefId;
       const activeSelectedAnswer =
-        customContext?.selectedAnswer ?? useRAGStore.getState().selectedAnswer;
+        customContext?.selectedAnswer ?? currentState.selectedAnswer;
 
       const userMsgId = "user-" + Date.now();
       const newMsg: ChatMessage = {
@@ -110,7 +99,7 @@ export function useRAGChat() {
         imageDataUrl: customContext?.imageDataUrl,
       };
 
-      const recentHistory: ChatTurnItem[] = messagesRef.current
+      const recentHistory: ChatTurnItem[] = currentState.messages
         .filter(
           (m) =>
             m.id !== "welcome-msg" &&
@@ -144,6 +133,12 @@ export function useRAGChat() {
           imageMimeType: customContext?.imageMimeType,
         });
 
+        const resolvedSelectedAnswer =
+          response.selectedAnswer ??
+          (activeContextType === "THEORY_QUESTION" && activeSelectedAnswer
+            ? activeSelectedAnswer.trim().toUpperCase()
+            : undefined);
+
         const assistantMsg: ChatMessage = {
           id: "bot-" + Date.now(),
           role: "assistant",
@@ -151,6 +146,7 @@ export function useRAGChat() {
           timestamp: new Date().toISOString(),
           sources: response.sources,
           questionDetail: response.questionDetail,
+          selectedAnswer: resolvedSelectedAnswer,
           suggestedActions: response.suggestedActions,
           isFallback: response.isFallback,
           provider: response.provider,
@@ -199,33 +195,42 @@ export function useRAGChat() {
         setIsLoading(false);
       }
     },
-    [contextType, contextRefId, selectedLicense, isLoading, queryClient]
+    [selectedLicense, queryClient, setIsLoading, setMessages, setSelectedHistoryId]
   );
 
-  const selectHistoryItem = useCallback((item: RAGChatHistoryItem) => {
-    setSelectedHistoryId(item.id);
-    setMessages([
-      {
-        id: `hist-u-${item.id}`,
-        role: "user",
-        content: item.question,
-        timestamp: item.createdAt,
-      },
-      {
-        id: `hist-a-${item.id}`,
-        role: "assistant",
-        content: item.answer,
-        timestamp: item.createdAt,
-        sources: item.sources,
-        isFallback: item.isFallback,
-      },
-    ]);
-  }, []);
+  const selectHistoryItem = useCallback(
+    (item: RAGChatHistoryItem) => {
+      setSelectedHistoryId(item.id);
+      setMessages([
+        {
+          id: `hist-u-${item.id}`,
+          role: "user",
+          content: item.question,
+          timestamp: item.createdAt,
+        },
+        {
+          id: `hist-a-${item.id}`,
+          role: "assistant",
+          content: item.answer,
+          timestamp: item.createdAt,
+          sources: item.sources,
+          questionDetail: item.questionDetail ?? undefined,
+          selectedAnswer: item.selectedAnswer ?? undefined,
+          isFallback: item.isFallback,
+        },
+      ]);
+      if (item.contextType === "THEORY_QUESTION" && item.contextRefId) {
+        setContext("THEORY_QUESTION", item.contextRefId, item.selectedAnswer ?? "");
+      } else {
+        clearContext();
+      }
+    },
+    [clearContext, setContext, setMessages, setSelectedHistoryId]
+  );
 
   const clearChat = useCallback(() => {
-    setSelectedHistoryId(null);
-    setMessages([INITIAL_MESSAGE]);
-  }, []);
+    resetConversation();
+  }, [resetConversation]);
 
   const deleteHistoryItem = useCallback(
     async (historyId: string) => {
@@ -234,29 +239,27 @@ export function useRAGChat() {
         queryClient.setQueryData<RAGChatHistoryItem[]>(ragKeys.history(), (old) =>
           old ? old.filter((item) => item.id !== historyId) : []
         );
-        if (selectedHistoryId === historyId) {
-          setSelectedHistoryId(null);
-          setMessages([INITIAL_MESSAGE]);
+        if (useRAGStore.getState().selectedHistoryId === historyId) {
+          resetConversation();
         }
         toast.success("Đã xóa câu hỏi khỏi lịch sử");
       } catch {
         toast.error("Không thể xóa mục lịch sử lúc này");
       }
     },
-    [queryClient, selectedHistoryId]
+    [queryClient, resetConversation]
   );
 
   const clearAllHistory = useCallback(async () => {
     try {
       await clearRAGHistory();
       queryClient.setQueryData<RAGChatHistoryItem[]>(ragKeys.history(), []);
-      setSelectedHistoryId(null);
-      setMessages([INITIAL_MESSAGE]);
+      resetConversation();
       toast.success("Đã xóa toàn bộ lịch sử hỏi đáp");
     } catch {
       toast.error("Không thể xóa lịch sử lúc này");
     }
-  }, [queryClient]);
+  }, [queryClient, resetConversation]);
 
   return {
     messages,
@@ -265,6 +268,7 @@ export function useRAGChat() {
     contextRefId,
     setContextType,
     setContextRefId,
+    clearContext,
     sendMessage,
     clearChat,
     quota: quotaQuery.data,
